@@ -1,0 +1,48 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"        # the version in the Dockerfile
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Lint
+        run: ruff check .
+      - name: Tests (fake detector, no torch, no weights)
+        run: pytest -q
+
+  benchmark-data:
+    # The committed Locust output has to pass the same gate that approved it: one run per file,
+    # no time gaps, failures that are real HTTP responses, and four points that do not overlap.
+    # Every earlier benchmark in this project failed one of those checks before it was caught.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python scripts/validate_results.py
+
+  image:
+    # Builds the production image to prove the Dockerfile still works; nothing is pushed.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: smartpark-api:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
