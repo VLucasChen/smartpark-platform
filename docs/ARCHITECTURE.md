@@ -1,0 +1,97 @@
+# Architecture
+
+One page. Every number below was measured on the real deployment (GKE, `e2-standard-4` nodes,
+Intel Xeon 2.20 GHz, 1 vCPU and 1.5 GiB per pod); the evidence for each is in
+[DECISIONS.md](DECISIONS.md) and `results/`.
+
+## The system
+
+```mermaid
+flowchart LR
+    client([Client]) -->|HTTP| lb["L4 LoadBalancer Service"]
+    lb --> a & b & c
+    subgraph pods["N pods: 1 vCPU, 1.5 GiB, requests = limits (Guaranteed QoS)"]
+        a["Pod A"]
+        b["Pod B"]
+        c["Pod C"]
+    end
+    a -.->|"uuid sets (headless Service DNS)"| b
+    hpa["HPA: CPU 60%, 1 to 8 pods"] -.-> pods
+    bucket[("GCS bucket: weights + images")] -.->|"init container"| pods
+```
+
+One FastAPI process per pod, so a pod is the unit of scaling and 1 pod is about 1 vCPU of
+inference. A node has 3920m allocatable and kube-system takes 753m, which fits **three** pods per
+node. The model and the image set are not in the container image: an init container pulls them
+from a bucket into an `emptyDir`, so changing the model means replacing an object, not rebuilding.
+
+## One request, inside a pod
+
+```mermaid
+flowchart TD
+    req["GET /api/find-carparks?uuid=&n="] --> clamp["clamp n to min(max_n, car parks // 2)"]
+    clamp --> uc{"user cache, 5 s"}
+    uc -->|hit| done["respond"]
+    uc -->|miss| samp["sample 2n car parks"]
+    samp --> dc{"detection cache, 60 s, or already in flight?"}
+    dc -->|"hit or join"| rank
+    dc -->|miss| adm{"admission: at most 32 in flight"}
+    adm -->|full| shed["503 + Retry-After"]
+    adm -->|slot| fetch["fetch photos concurrently"]
+    fetch --> dec["decode on threads"]
+    dec --> yolo["YOLO batch of at most 6, one worker thread"]
+    yolo --> rank["rank by free spaces"]
+    rank --> done
+```
+
+Photos are I/O, so they are awaited concurrently on the event loop. Inference is CPU-bound, so it
+runs on a worker thread; on the event loop it would freeze every other request.
+
+## Decisions that carry the design
+
+| Decision | Why | Evidence |
+|---|---|---|
+| Cache detections for 60 s | Turns the cost from *requests x 2n* into *car parks / TTL*, independent of traffic | 10 s: 47% hit, 3.65 req/s. 60 s: 93.7%, 11.81 req/s (3.2x) |
+| 1 vCPU, requests = limits, 1 torch thread | The scheduler packs by requests; threads beyond the quota make the kernel throttle the container | 4 threads: 951 ms/img and 287 throttle events. 1 thread: 481 ms and 14 |
+| Chunk inference at 6 images | One 20-image pass needed about 2 GiB and was OOM-killed (exit 137) | Chunk 6: 851 MiB. Chunk 20: 1220 MiB, slower |
+| Shed above 32 in flight (503) | An unbounded queue turns overload into everyone timing out | Limit 16: 3.0% failures. Limit 32: 0% |
+| `imgsz` 448, confidence 0.40 | Cheapest input size that did not move the count; threshold chosen without labels, by agreement across resolutions | 448: 350 ms and 0.11% drift. 0.40: 0.04% disagreement |
+| Deep `/readyz`, refreshed in the background | A shallow probe keeps a dead model in rotation; awaiting inference in the probe evicts a busy pod | 16 probe timeouts in 99 s, then 0 |
+| Merge uuid **sets** across pods for active users | Counts cannot be added: a user who reached two pods would count twice | Pods saw 14, 8 and 8 users; the platform answer was 30 |
+
+## Failure modes have their own status codes
+
+| Code | Meaning |
+|---|---|
+| 404 | Unknown car park |
+| 422 | Invalid parameters, in the same `{status, msg, errors, request_id}` shape as every other error |
+| 502 | A camera failed or returned a frame that cannot be decoded; the rest of the batch still answers |
+| 503 | Admission limit reached, with `Retry-After` |
+| 504 | Request exceeded its 60 s deadline |
+| 499 | The client went away before the response (recorded, not counted as a server fault) |
+| 500 | Anything unforeseen, still carrying the `request_id` |
+
+## What the benchmark does and does not show
+
+One pod met the service level (failures at most 1%, average at most 4 s) up to 330 users at
+141 req/s and 456 ms, and broke at 360. Two, four and eight pods passed 360 users, but a probe with
+the think time cut to 0.1 s peaked near 160 req/s at every replica count, so those rows are **lower
+bounds**: the limit was the load generator's path, not the service. Eight pods were slower than
+four above 240 users; duplicated per-pod caches are a candidate cause that was not isolated.
+
+## Defects found by measuring
+
+| Defect | Effect |
+|---|---|
+| ultralytics resets the torch thread count during the first `predict()` | Ran at 3 threads while every config said 1: 1019.9 vs 471.1 ms/image. It also produced a false "99 car parks collapse the service" result, withdrawn after re-measuring (10.24 req/s, 1% failures) |
+| A cancelled waiter cancelled the shared in-flight future | The request that owned the inference then failed; fixed with `asyncio.shield` |
+| The admission slot was taken after the photos were fetched | With a limit of 2, 20 concurrent requests were all admitted; now 2 admitted, 18 shed. The slot is also held until the worker thread finishes, because cancelling an `await` does not stop a running thread |
+| The benchmark script averaged Locust's cumulative average | A step that averaged 87.2 ms was reported as 618.8 ms |
+| Locust appends to an existing history CSV | Two runs merged into one file produced negative rates; each point now starts from empty files, and a validator checks it |
+
+## Next
+
+Load generation inside the cluster, to measure the real ceiling of four and eight pods. Cache
+locality across replicas, to test the duplicated-cache explanation. Ground-truth evaluation of the
+detector, since "accuracy" here is agreement with the 640 px output. A layer-7 balancer: the
+Ingress manifest is included, but its backend never became healthy.
