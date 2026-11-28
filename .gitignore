@@ -17,3 +17,6 @@ venv/
 # Only Locust's self-contained HTML reports are ignored - ~1 MB each, fully
 # regenerable from the CSVs next to them, and they would dominate the repository.
 results/pods_*.html
+
+# Synthetic demo images and local environments
+demo_data/
