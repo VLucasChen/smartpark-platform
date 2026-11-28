@@ -82,9 +82,9 @@ class YoloDetector(BaseDetector):
         self.workers = workers
         if not os.path.exists(model_path):
             raise RuntimeError(
-                f"model weights not found at {model_path!r}. They are "
-                "deliberately not in this repository. Set SMARTPARK_MODEL_PATH to your copy, or "
-                "run with SMARTPARK_DETECTOR_BACKEND=fake to start without weights."
+                f"model weights not found at {model_path!r}. The weights are not part of this "
+                "repository: set SMARTPARK_MODEL_PATH to a YOLO weights file, or run with "
+                "SMARTPARK_DETECTOR_BACKEND=fake (see `make demo`) to start without one."
             )
         self._pool: queue.Queue = queue.Queue()
         t0 = time.perf_counter()
