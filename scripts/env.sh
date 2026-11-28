@@ -1,0 +1,28 @@
+# Shared settings for the GCP scripts. Edit PROJECT_ID, keep the rest unless you have a reason.
+export PROJECT_ID="${PROJECT_ID:-$(gcloud config get-value project 2>/dev/null)}"
+export REGION="${REGION:-australia-southeast1}"
+export ZONE="${ZONE:-australia-southeast1-a}"
+export CLUSTER="${CLUSTER:-smartpark}"
+# 4 vCPU / 16 GiB -> 3 API pods per node (3167m usable after kube-system takes 753m).
+#
+# e2 over the alternatives on measured cost, and the measurement cuts both ways. Every
+# 4-vCPU/16-GiB machine the zone offers was priced from the Cloud Billing API in AUD:
+# e2-standard-4 is the cheapest per hour at 0.2644, ahead of n4 (+19%), n2d/t2d (+26%),
+# c3 (+33%), c2d (+36%) and n2 (+45%). Per *image* the ranking reverses - one core does
+# 154.5 ms on n4-standard-4 against 349.5 ms on e2, so n4 is 47% cheaper per thousand
+# images. That only matters when the CPU is the bottleneck, and here it is not: the load
+# generator caps at ~30 req/s, which one pod absorbs at zero shedding, so faster
+# inference would leave the cluster idle sooner rather than shorten any run. Costed over
+# this project's 24.7 node-hours, n4 would have cost 20% MORE (AUD 8.02 against 6.66).
+# Revisit if the workload ever becomes inference-bound.
+export MACHINE_TYPE="${MACHINE_TYPE:-e2-standard-4}"
+# The boot disk is read once at node start (the init container then pulls assets over the
+# network), so IOPS are irrelevant and the cheapest class wins: 0.0751 AUD/GiB-month
+# against 0.1877 for balanced. Note n4-class machines do not support pd-standard.
+export DISK_TYPE="${DISK_TYPE:-pd-standard}"
+export MAX_NODES="${MAX_NODES:-3}"
+export REPO="${REPO:-smartpark}"
+export IMAGE_NAME="${IMAGE_NAME:-smartpark-api}"
+export TAG="${TAG:-v1}"
+export ASSETS_BUCKET="${ASSETS_BUCKET:-${PROJECT_ID}-smartpark-assets}"
+export IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO}/${IMAGE_NAME}:${TAG}"

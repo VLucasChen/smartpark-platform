@@ -1,0 +1,13 @@
+# Runtime dependencies (torch/torchvision are installed separately from the CPU wheel index – see Dockerfile).
+fastapi==0.141.1
+uvicorn[standard]==0.53.0
+pydantic==2.13.5
+pydantic-settings==2.15.0
+httpx==0.28.1
+ultralytics==8.4.153
+pillow==12.3.0
+# ultralytics monkey-patches PIL.Image.open to register a HEIF opener, which imports
+# pi_heif unconditionally -- without it every Image.open() raises ModuleNotFoundError.
+pi_heif==1.1.0
+matplotlib==3.11.2
+numpy==2.5.2

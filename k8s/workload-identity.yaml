@@ -1,0 +1,24 @@
+# ---------------------------------------------------------------------------
+# Private assets bucket via Workload Identity — the production alternative to the
+# public-read bucket used in this project.
+#
+# Why the default is a public bucket: the init container is a 9 MB `curlimages/curl`
+# with no cloud SDK, so a credential-free HTTPS GET is the simplest thing that works,
+# and neither the PKLot dataset nor the fine-tuned weights are sensitive. That is a
+# deliberate, documented trade-off — not an oversight.
+#
+# Why you would not ship it that way: anyone who learns the bucket name can download
+# your model, and there is no audit trail of who did. Workload Identity fixes both by
+# letting the pod authenticate as a Google service account with read-only access,
+# without a downloaded key file.
+#
+# Apply with:
+#   PROJECT_ID=... ASSETS_BUCKET=... ./scripts/06_workload_identity.sh
+# ---------------------------------------------------------------------------
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: smartpark
+  annotations:
+    # Binds this Kubernetes SA to the Google SA created by the script.
+    iam.gke.io/gcp-service-account: smartpark-assets@${PROJECT_ID}.iam.gserviceaccount.com

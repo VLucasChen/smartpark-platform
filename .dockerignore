@@ -1,0 +1,15 @@
+.git
+.venv
+venv
+__pycache__
+*.pyc
+.pytest_cache
+tests
+results
+report
+docs
+*.md
+.env
+locust
+k8s
+scripts

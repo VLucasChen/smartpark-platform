@@ -1,0 +1,32 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: smartpark-api
+  labels: {app: smartpark}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: smartpark-api}
+  minReplicas: 1
+  maxReplicas: 8
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: 60}   # % of the pod's CPU *request*
+  behavior:
+    scaleUp:
+      # This is a deliberate 30 s delay, not a default: the HPA must see sustained demand
+      # before acting, so a single spiky sample cannot start a pod. It is paid on every
+      # scale-up and is part of the measured 45 s reaction time (15 s to decide, 30 s for
+      # the pod to become Ready). Set it to 0 if reacting faster matters more than
+      # ignoring spikes.
+      stabilizationWindowSeconds: 30
+      # A ceiling on runaway scale-up: a metric spike asking for 8 pods at once would
+      # exhaust node capacity and leave pods Pending. Never the binding constraint in any
+      # trial here, so it is a safety limit rather than a tuned value.
+      policies: [{type: Pods, value: 2, periodSeconds: 30}]
+    scaleDown:
+      # Must exceed the pod start time (~25 s cold), or a scale-down immediately followed
+      # by demand forces users through a full cold start. 120 s is ~5x that; measured
+      # scale-down landed at 135 s, one sync interval past the configured value.
+      stabilizationWindowSeconds: 120
+      policies: [{type: Pods, value: 1, periodSeconds: 60}]

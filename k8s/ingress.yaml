@@ -1,0 +1,63 @@
+# ---------------------------------------------------------------------------
+# L7 (HTTP) load balancing — the fix for L4 connection pinning.
+#
+# The `Service type: LoadBalancer` in service.yaml gives a *network* (L4) load
+# balancer: it chooses a backend once per TCP connection, so a keep-alive client
+# stays bound to one pod for its whole session. Measured effect: one pod at 994m
+# CPU while a freshly scaled-up pod sat at 3m having served zero requests.
+#
+# A GKE Ingress provisions a Google Cloud HTTP(S) Load Balancer, which balances
+# per *request*. Combined with container-native load balancing (the NEG
+# annotation below) it targets pod IPs directly instead of hopping via a node
+# port, so kube-proxy is out of the data path and the LB's own health checks
+# and utilisation signals apply per pod.
+# ---------------------------------------------------------------------------
+apiVersion: cloud.google.com/v1
+kind: BackendConfig
+metadata:
+  name: smartpark-backendconfig
+spec:
+  # The LB's health check. /readyz is true only once the YOLO weights are loaded and
+  # warmed, so a pod never receives L7 traffic before it can actually serve.
+  # NOTE: do not set `port` here. With container-native load balancing the check must
+  # target the NEG's own endpoint port; pinning a port makes BackendService creation
+  # fail silently (symptom: UrlMap/TargetProxy/ForwardingRule appear, BackendService
+  # never does, and the Ingress backend stays "Unknown").
+  healthCheck:
+    type: HTTP
+    requestPath: /readyz
+    checkIntervalSec: 10
+    timeoutSec: 5
+    healthyThreshold: 1
+    unhealthyThreshold: 3
+  # Inference requests can legitimately take several seconds under load.
+  timeoutSec: 120
+  connectionDraining:
+    drainingTimeoutSec: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: smartpark-api-l7
+  labels: {app: smartpark}
+  annotations:
+    # Container-native load balancing: the HTTP LB sends traffic straight to pod
+    # IPs (a Network Endpoint Group) rather than to a node port.
+    cloud.google.com/neg: '{"ingress": true}'
+    cloud.google.com/backend-config: '{"default": "smartpark-backendconfig"}'
+spec:
+  type: ClusterIP
+  selector: {app: smartpark}
+  ports:
+    - {name: http, port: 80, targetPort: http, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: smartpark-api
+spec:
+  ingressClassName: gce
+  defaultBackend:
+    service:
+      name: smartpark-api-l7
+      port: {number: 80}

@@ -1,0 +1,15 @@
+line-length = 120
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "W", "I", "UP", "B", "C4", "SIM"]
+ignore = [
+    "E501",   # long lines are handled by line-length above
+    "B008",   # FastAPI's Depends()/Query() in defaults is the documented idiom
+]
+
+[lint.per-file-ignores]
+"tests/*" = ["E402"]
+# Plotting code reads better as compact one-liners (ax.set_x(); ax.grid()).
+"app/services/dashboard.py" = ["E702"]
+"scripts/plot_results.py" = ["E702", "UP031"]

@@ -1,0 +1,13 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: smartpark-api
+spec:
+  # Protects the last pod during voluntary disruptions (node drain, upgrade).
+  # Caveat worth knowing: with minReplicas 1 this makes a drain block until the
+  # Deployment is scaled up, because evicting the only pod would breach the budget.
+  # That is the intended trade-off on a 1-3 node cluster - availability over
+  # unattended maintenance - not an oversight.
+  minAvailable: 1
+  selector:
+    matchLabels: {app: smartpark}

@@ -1,0 +1,48 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: smartpark-config
+  labels: {app: smartpark}
+data:
+  # Application settings (see app/config.py). Change + `kubectl rollout restart deploy/smartpark-api`.
+  SMARTPARK_NUM_CARPARKS: "20"
+  SMARTPARK_INFERENCE_WORKERS: "1"      # 1 model instance per pod – matches the 1 vCPU limit below
+  SMARTPARK_TORCH_THREADS: "1"          # never more than the CPU limit, or the pod gets throttled
+  SMARTPARK_INFERENCE_QUEUE_LIMIT: "32" # measured: 16 misses the 1% failure budget under overload, 32 meets it
+  # imgsz is a grid, not a free parameter: the model's max stride is 32, so 513 is
+  # silently rounded up to 544. Measured in-pod with the thread count pinned, over five
+  # disjoint sets of 20 images, against the imgsz=640 reference:
+  #     416  323 ms/img   free-space count drift  mean 2.31%  worst 6.87%
+  #     448  350 ms/img                           mean 0.11%  worst 0.86%
+  #     480  413 ms/img                           mean 1.88%  worst 5.81%
+  #     512  444 ms/img                           mean 0.30%  worst 0.70%
+  #     640  734 ms/img                           reference
+  # 448 is both the most accurate size below 640 and 21% faster than 512, so it dominates
+  # it. 416 and 480 are markedly worse, so the curve is not monotone in size.
+  SMARTPARK_IMGSZ: "448"
+  # Most resolution-stable threshold: 0.04% count disagreement between imgsz
+  # 448 and 640, against 0.29% at the 0.25 library default.
+  SMARTPARK_CONF_THRESHOLD: "0.40"
+  SMARTPARK_MAX_N: "10"
+  # Measured: 10s -> 47% hit rate / 3.65 rps; 60s -> 93.7% / 11.81 rps (see app/config.py)
+  SMARTPARK_CACHE_TTL_SECONDS: "60"
+  SMARTPARK_USER_CACHE_TTL_SECONDS: "5"
+  # /readyz verdict reuse. 0 = probe on every check. Detection latency for a dead
+  # model is this + failureThreshold x periodSeconds (3 x 5 s).
+  SMARTPARK_READINESS_PROBE_CACHE_SECONDS: "30"
+  SMARTPARK_CAMERA_MODE: "http"
+  SMARTPARK_CAMERA_BASE_URL: "http://127.0.0.1:8000"   # each pod talks to "its" cameras locally
+  # 0 = off. Set to e.g. 20 to make the server close a connection every 20 responses,
+  # so keep-alive clients rebalance onto pods added by the HPA (see docs/ §14).
+  # Unnecessary behind an L7 load balancer.
+  SMARTPARK_MAX_REQUESTS_PER_CONNECTION: "0"
+  SMARTPARK_LOG_LEVEL: "INFO"
+  # the active-users count fan-out: the headless Service above resolves to every ready pod, so the
+  # operator's query merges all replicas' request logs instead of answering from one.
+  SMARTPARK_PEER_SERVICE: "smartpark-api-peers.default.svc.cluster.local"
+  # Where the init container fetches runtime assets from (public-read GCS bucket).
+  ASSETS_BASE_URL: "https://storage.googleapis.com/${ASSETS_BUCKET}"
+  # Change this (then `kubectl rollout restart deploy/smartpark-api`) to ship a new model
+  # without rebuilding the image. Verified on the live cluster - see README.
+  MODEL_OBJECT: "model/model.pt"
+  IMAGES_OBJECT: "images.tar.gz"

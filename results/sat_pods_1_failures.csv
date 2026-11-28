@@ -1,0 +1,5 @@
+Method,Name,Error,Occurrences,First Seen,Last Seen
+GET,/api/find-carparks,CatchResponseError('HTTP 0'),4,2026-09-20T15:34:36Z,2026-09-20T15:34:47Z
+GET,/api/annotate-carpark,CatchResponseError('HTTP 503'),273,2026-09-20T15:34:14Z,2026-09-20T15:37:03Z
+GET,/api/annotate-carpark,CatchResponseError('HTTP 0'),1,2026-09-20T15:34:39Z,2026-09-20T15:34:39Z
+GET,/api/find-carparks,CatchResponseError('HTTP 503'),49,2026-09-20T15:34:45Z,2026-09-20T15:36:50Z

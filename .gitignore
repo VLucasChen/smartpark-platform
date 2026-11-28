@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+.env
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+._*
+
+# Benchmark artefacts: the CSVs and the three plots are evidence and ARE tracked.
+# Only Locust's self-contained HTML reports are ignored - ~1 MB each, fully
+# regenerable from the CSVs next to them, and they would dominate the repository.
+results/pods_*.html

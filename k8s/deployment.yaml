@@ -1,0 +1,100 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: smartpark-api
+  labels: {app: smartpark}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: smartpark}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}   # never drop below the desired capacity
+  template:
+    metadata:
+      labels: {app: smartpark}
+    spec:
+      # Must exceed uvicorn's --timeout-graceful-shutdown (20 s) so the kubelet never
+      # SIGKILLs a pod that is still draining. Verified end to end by a rollout restart
+      # triggered while an n=10 request was mid-inference.
+      terminationGracePeriodSeconds: 30
+      volumes:
+        - name: models
+          emptyDir: {}
+        - name: data
+          emptyDir: {}
+      # --- Updateable model: weights + dataset are pulled at pod start, so the
+      #     container image stays small and a new model = new object in the bucket.
+      initContainers:
+        - name: fetch-assets
+          image: curlimages/curl:8.11.1
+          envFrom:
+            - configMapRef: {name: smartpark-config}
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              echo "fetching $ASSETS_BASE_URL/$MODEL_OBJECT"
+              curl -fsSL --retry 5 --retry-delay 3 -o /models/model.pt "$ASSETS_BASE_URL/$MODEL_OBJECT"
+              echo "fetching $ASSETS_BASE_URL/$IMAGES_OBJECT"
+              curl -fsSL --retry 5 --retry-delay 3 "$ASSETS_BASE_URL/$IMAGES_OBJECT" | tar -xz -C /data
+              echo "model: $(du -h /models/model.pt | cut -f1), images: $(ls /data/images | wc -l)"
+          volumeMounts:
+            - {name: models, mountPath: /models}
+            - {name: data, mountPath: /data}
+          # requests == limits here too: a Pod is only Guaranteed QoS if EVERY container,
+          # including init containers, has matching requests and limits. With the values
+          # mismatched the Pod was classified Burstable (verified with kubectl describe).
+          resources:
+            requests: {cpu: 500m, memory: 128Mi}
+            limits:   {cpu: 500m, memory: 128Mi}
+      containers:
+        - name: api
+          image: ${IMAGE}
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {containerPort: 8000, name: http}
+          envFrom:
+            - configMapRef: {name: smartpark-config}
+          env:
+            - {name: SMARTPARK_MODEL_PATH, value: /models/model.pt}
+            - {name: SMARTPARK_IMAGES_DIR, value: /data/images}
+          volumeMounts:
+            - {name: models, mountPath: /models, readOnly: true}
+            - {name: data, mountPath: /data, readOnly: true}
+          # --- Guaranteed QoS: requests == limits. 1 vCPU because YOLO inference
+          #     is single-threaded per request (torch_threads=1) and a pod is the
+          #     scaling unit; 1.5Gi covers torch (~700Mi) + model + image buffers.
+          resources:
+            requests: {cpu: "1", memory: 1.5Gi}
+            limits:   {cpu: "1", memory: 1.5Gi}
+          startupProbe:
+            # Measured cold start: init container 7-22 s (139 MB from GCS, varies with the
+            # node) + model load and warm-up 0.8-2.5 s, so ~25 s. 36 x 5 s = 180 s is ~7x
+            # that, deliberately generous: too short causes a restart loop that never
+            # converges, while too long only delays reporting a pod that readiness is
+            # already keeping traffic away from.
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 5
+            failureThreshold: 36       # 3 minutes max
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+            # Explicit because the detection-latency budget in app/config.py is written as
+            # "failureThreshold x periodSeconds"; citing a number that lives in a default
+            # means the documentation silently rots if the default ever changes.
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 3
+          securityContext:
+            # runAsNonRoot alone is not enough: the kubelet cannot verify a *named*
+            # user from the image, so the numeric UID (created in the Dockerfile) is required.
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+            seccompProfile: {type: RuntimeDefault}

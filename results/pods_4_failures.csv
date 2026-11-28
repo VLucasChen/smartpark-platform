@@ -1,0 +1,5 @@
+Method,Name,Error,Occurrences,First Seen,Last Seen
+GET,/api/find-carparks,CatchResponseError('HTTP 0'),23,2026-09-20T15:21:06Z,2026-09-20T15:22:14Z
+GET,/api/ops/active-users,RemoteDisconnected('Remote end closed connection without response'),3,2026-09-20T15:21:10Z,2026-09-20T15:22:04Z
+GET,/api/ops/active-users,"ConnectionResetError(54, 'Connection reset by peer')",1,2026-09-20T15:22:07Z,2026-09-20T15:22:07Z
+GET,/api/annotate-carpark,CatchResponseError('HTTP 0'),8,2026-09-20T15:21:17Z,2026-09-20T15:22:15Z
