@@ -1,6 +1,6 @@
 # SmartPark
 
-[![ci](https://github.com/VLucasChen/SmartPark/actions/workflows/ci.yml/badge.svg)](https://github.com/VLucasChen/SmartPark/actions/workflows/ci.yml)
+[![ci](https://github.com/VLucasChen/smartpark-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/VLucasChen/smartpark-platform/actions/workflows/ci.yml)
 
 A FastAPI service that ranks car parks by free spaces, running a YOLO detector on camera images.
 It is containerised, deployed on Google Kubernetes Engine with CPU autoscaling, and benchmarked
