@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SmartPark</title>
+  <meta name="description" content="A YOLO car-park occupancy service on Google Kubernetes Engine, built to stay fast under load and measured to prove it.">
+  <meta property="og:title" content="SmartPark">
+  <meta property="og:description" content="Which car park has a space, answered from camera images. FastAPI, YOLO and Kubernetes, with measured benchmarks.">
+  <meta property="og:image" content="https://vlucaschen.github.io/smartpark-platform/images/detection.jpg">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f6feb'/%3E%3Cpath d='M11 24V8h6.5a5 5 0 0 1 0 10H11' fill='none' stroke='white' stroke-width='3.2' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #ffffff; --soft: #f6f8fa; --text: #1f2328; --muted: #59636e; --border: #d1d9e0;
+      --accent: #1f6feb; --accent-text: #ffffff; --good: #1a7f37; --bar: #1f6feb; --hero: #0b1f44; --hero-text: #e8efff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117; --soft: #161b22; --text: #e6edf3; --muted: #9198a1; --border: #30363d;
+        --accent: #4c8dff; --accent-text: #0d1117; --good: #3fb950; --bar: #4c8dff; --hero: #091530; --hero-text: #e8efff;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text);
+      font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    a { color: var(--accent); }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em;
+      background: var(--soft); border: 1px solid var(--border); border-radius: 5px; padding: 0 4px; }
+
+    header.hero { background: var(--hero); color: var(--hero-text); padding: 72px 0 56px; }
+    .eyebrow { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; opacity: .75; margin: 0 0 12px; }
+    .hero h1 { font-size: clamp(34px, 6vw, 56px); line-height: 1.08; margin: 0 0 18px; letter-spacing: -0.02em; max-width: 780px; }
+    .hero p.lead { font-size: 19px; max-width: 680px; margin: 0 0 28px; opacity: .9; }
+    .cta { display: flex; gap: 12px; flex-wrap: wrap; }
+    .btn { display: inline-block; padding: 11px 18px; border-radius: 8px; font-weight: 600; text-decoration: none; }
+    .btn.primary { background: #ffffff; color: #0b1f44; }
+    .btn.ghost { border: 1px solid rgba(255,255,255,.45); color: #ffffff; }
+
+    .shot { margin: -28px auto 0; position: relative; }
+    .shot img { width: 100%; display: block; border-radius: 12px; border: 1px solid var(--border); box-shadow: 0 12px 32px rgba(0,0,0,.18); }
+    .caption { color: var(--muted); font-size: 14px; text-align: center; margin: 10px 0 0; }
+
+    section { padding: 56px 0 8px; }
+    h2 { font-size: 28px; margin: 0 0 8px; letter-spacing: -0.01em; }
+    .sub { color: var(--muted); margin: 0 0 24px; max-width: 720px; }
+
+    .grid3 { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+    .card { border: 1px solid var(--border); border-radius: 10px; padding: 18px; background: var(--bg); }
+    .card h3 { margin: 0 0 6px; font-size: 17px; }
+    .card p { margin: 0; color: var(--muted); font-size: 15px; }
+    .num { font-size: 30px; font-weight: 700; color: var(--good); line-height: 1.1; margin-bottom: 4px; }
+
+    .diagram { background: #ffffff; border: 1px solid var(--border); border-radius: 12px; padding: 8px; }
+    .diagram img { width: 100%; display: block; }
+    .pair { display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
+    .pair img { width: 100%; border-radius: 10px; border: 1px solid var(--border); display: block; }
+    @media (max-width: 720px) { .pair { grid-template-columns: 1fr; } }
+
+    table { width: 100%; border-collapse: collapse; font-size: 15px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 13px; }
+    td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
+    .barcell { width: 38%; }
+    .bar { height: 10px; background: var(--soft); border-radius: 5px; overflow: hidden; }
+    .bar span { display: block; height: 100%; background: var(--bar); }
+    .table-scroll { overflow-x: auto; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .note { border-left: 3px solid var(--accent); background: var(--soft); padding: 12px 16px; border-radius: 0 8px 8px 0; color: var(--text); font-size: 15px; }
+
+    .checks { display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
+    @media (max-width: 720px) { .checks { grid-template-columns: 1fr; } }
+    .checks ul { margin: 0; padding-left: 20px; }
+    .checks li { margin: 6px 0; }
+
+    pre { background: var(--soft); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; overflow-x: auto; font-size: 14px; }
+    footer { color: var(--muted); font-size: 14px; padding: 48px 0 40px; }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <p class="eyebrow">FastAPI · YOLO · Kubernetes on GKE</p>
+      <h1>Which car park has a space, answered from camera images.</h1>
+      <p class="lead">SmartPark counts free and occupied bays with a YOLO detector and returns the car parks with the most
+        free spaces. It is built to stay fast under load, and measured to prove it.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/VLucasChen/smartpark-platform">View the source</a>
+        <a class="btn ghost" href="https://github.com/VLucasChen/smartpark-platform#run-it-in-two-minutes">Run it in two minutes</a>
+        <a class="btn ghost" href="https://github.com/VLucasChen/smartpark-platform/blob/main/docs/ARCHITECTURE.md">Architecture</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="wrap shot">
+      <img src="images/detection.jpg" alt="A car park seen from above, each bay boxed and labelled empty or occupied with a confidence score">
+      <p class="caption">One camera frame through the API: 47 free and 53 occupied bays, from the real model.</p>
+    </div>
+
+    <section class="wrap">
+      <h2>The model is half a second per image. The service has to be fast anyway.</h2>
+      <p class="sub">Inference takes about 470 ms per image on one CPU, and each request samples several cameras. Answering
+        hundreds of users at once is a serving problem, solved with these measured decisions.</p>
+      <div class="grid3">
+        <div class="card"><div class="num">3.2x</div><h3>Throughput from caching</h3>
+          <p>A 60 s detection cache with single-flight took the hit rate from 47% to 94%. Cost follows car parks, not traffic.</p></div>
+        <div class="card"><div class="num">0%</div><h3>Failures with load shedding</h3>
+          <p>Beyond 32 requests in flight the pod answers 503 with Retry-After at once. A limit of 16 failed 3.0% of requests.</p></div>
+        <div class="card"><div class="num">2.17x</div><h3>Faster after a silent bug</h3>
+          <p>ultralytics reset the torch thread count, so pods ran 3 threads on 1 vCPU. Pinning it took 1019.9 to 471.1 ms per image.</p></div>
+      </div>
+    </section>
+
+    <section class="wrap">
+      <h2>Architecture</h2>
+      <p class="sub">Each pod is one vCPU with requests equal to limits, three to a node. The autoscaler adds pods on CPU, and pods
+        find each other through a headless Service to count active users without double counting.</p>
+      <div class="diagram"><img src="images/architecture.svg" alt="Clients reach an L4 load balancer on GKE. Each pod runs FastAPI with three caches, admission control and a YOLO worker thread. An autoscaler scales the pods on CPU, a headless Service lets pods merge active users, and an init container pulls the model and images from Cloud Storage."></div>
+    </section>
+
+    <section class="wrap">
+      <h2>The web client</h2>
+      <p class="sub">Three static files served by the API. Find car parks, see the frame behind each count, and watch the
+        operations data. Shown here running in Docker with the real model.</p>
+      <div class="pair">
+        <img src="images/web-light.jpg" alt="The web client in light mode: ranked car parks, the car-park table, an annotated frame and operations tiles" loading="lazy">
+        <img src="images/web-dark.jpg" alt="The web client in dark mode returning five car parks" loading="lazy">
+      </div>
+    </section>
+
+    <section class="wrap">
+      <h2>Benchmark</h2>
+      <p class="sub">Step load of 30 users every 40 s up to 360, on e2-standard-4 nodes. Service level: at most 1% failures and
+        at most 4 s average latency. Goodput at the highest step that met it.</p>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Pods</th><th class="r">Highest step meeting the SLO</th><th class="r">Avg latency</th><th class="r">Goodput</th><th class="barcell"><span class="sr">Goodput, scaled</span></th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td class="r">330 users</td><td class="r">456 ms</td><td class="r">141.04 req/s</td><td class="barcell"><div class="bar"><span style="width:85.9%"></span></div></td></tr>
+            <tr><td>2</td><td class="r">360 users</td><td class="r">199 ms</td><td class="r">164.28 req/s</td><td class="barcell"><div class="bar"><span style="width:100%"></span></div></td></tr>
+            <tr><td>4</td><td class="r">360 users</td><td class="r">505 ms</td><td class="r">140.13 req/s</td><td class="barcell"><div class="bar"><span style="width:85.3%"></span></div></td></tr>
+            <tr><td>8</td><td class="r">360 users</td><td class="r">1398 ms</td><td class="r">105.98 req/s</td><td class="barcell"><div class="bar"><span style="width:64.5%"></span></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note"><b>Read it honestly.</b> Only the one-pod row is a capacity: it broke at 360 users. The others passed the
+        top step, so they are lower bounds, and a probe with almost no think time peaked near 160 req/s at every replica
+        count, which points at the load generator's path. Eight pods slower than four is a candidate cache-duplication
+        effect that was not isolated.</p>
+    </section>
+
+    <section class="wrap">
+      <h2>What is verified, and what is not</h2>
+      <div class="checks">
+        <div class="card">
+          <h3>Verified</h3>
+          <ul>
+            <li>54 tests in CI, including Kubernetes manifest invariants and a contract between the web client and the API</li>
+            <li>Graceful drain: an in-flight request survived a restart three times out of three</li>
+            <li>Active users merged across three pods: 14, 8 and 8 seen, 30 reported</li>
+            <li>A result validator that rejects merged runs and generator-limited data</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Not yet</h3>
+          <ul>
+            <li>The real ceiling of four and eight pods, which needs load generated inside the cluster</li>
+            <li>Detection accuracy against ground-truth labels; the model was supplied, not trained here</li>
+            <li>A shared cache across replicas, and a working layer-7 Ingress</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap">
+      <h2>Run it</h2>
+      <p class="sub">No cloud account, GPU or model weights needed. A stand-in detector runs on synthetic images, and the page
+        says so; everything around it is the real service.</p>
+      <pre><code>git clone https://github.com/VLucasChen/smartpark-platform.git
+cd smartpark-platform
+make demo        # then open http://localhost:8000</code></pre>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <b>Lucas Huang</b> · <a href="https://github.com/VLucasChen">github.com/VLucasChen</a> ·
+    <a href="https://github.com/VLucasChen/smartpark-platform">Source</a> · MIT licence.
+    Camera frames are from the PKLot dataset (Almeida et al., 2015).
+  </footer>
+</body>
+</html>
