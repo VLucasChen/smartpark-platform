@@ -17,12 +17,13 @@ block the event loop and every other request would stall.  Instead:
   one call against ~7152 ms one at a time, i.e. 25%, and chunk sizes above 6
   buy no further speed at all while costing memory.
 
-``FakeDetector`` returns random counts and is used by the test-suite and for
+``FakeDetector`` returns made-up counts, fixed per frame, and is used by the test-suite and for
 local development without the 44 MB weights.
 """
 
 import asyncio
 import base64
+import hashlib
 import io
 import logging
 import os
@@ -251,8 +252,11 @@ class FakeDetector(BaseDetector):
                 buf = io.BytesIO()
                 img.convert("RGB").save(buf, format="JPEG", quality=self.jpeg_quality)
                 b64 = base64.b64encode(buf.getvalue()).decode("ascii")
-            out.append(DetectionResult(random.randint(0, 60), random.randint(0, 60),
-                                       round(random.uniform(0.8, 0.95), 3), self.delay * 1000, b64))
+            # Seeded by the pixels: like the real model, the same frame always gives the same
+            # count, so a cached count and the annotated image of its frame agree.
+            rng = random.Random(hashlib.blake2b(img.tobytes(), digest_size=8).digest())
+            out.append(DetectionResult(rng.randint(0, 60), rng.randint(0, 60),
+                                       round(rng.uniform(0.8, 0.95), 3), self.delay * 1000, b64))
         return out
 
     def stats(self) -> dict:

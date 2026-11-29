@@ -172,6 +172,41 @@ async def test_annotate_caches_and_returns_an_image(svc):
 
 
 @pytest.mark.asyncio
+async def test_annotate_shows_the_frame_behind_the_cached_count(svc, monkeypatch):
+    """Viewing a car park must not take a new photo while its count is still cached.
+
+    It used to: the ranking described one frame, the image showed another with different
+    numbers, and the new count silently replaced the one the user had just been given.
+    """
+    out = await svc.find_carparks("viewer", 5)
+    first = out.results[0]
+    before = svc.registry.snapshot()
+
+    async def no_new_photo(cp):
+        raise AssertionError("annotate took a new photo although a fresh count exists")
+    monkeypatch.setattr(svc.camera, "take_photo", no_new_photo)
+
+    a = await svc.annotate(first["carpark_id"])
+    assert (a.detection.available_spaces, a.detection.occupied_spaces) == \
+        (first["available_spaces"], first["occupied_spaces"])
+    assert a.detection.annotated_jpeg_b64
+    after = {cp.carpark_id: st for cp, st in svc.registry.snapshot()}
+    for cp, st in before:
+        assert after[cp.carpark_id] == st, "viewing must not rewrite the car park's count"
+
+
+@pytest.mark.asyncio
+async def test_a_new_count_retires_the_annotation_of_the_old_frame(svc):
+    a = await svc.annotate("CBD_001")
+    assert (await svc.annotate("CBD_001")).cached is True
+    svc.detection_cache.discard("CBD_001")          # the count expires; a new frame arrives
+    await svc._detect_many([svc.registry.get("CBD_001")])
+    b = await svc.annotate("CBD_001")
+    assert b.cached is False, "the annotation of the previous frame must not outlive it"
+    assert a is not b
+
+
+@pytest.mark.asyncio
 async def test_load_shedding_trips_above_the_queue_limit(svc):
     """The limit must bound work in flight, not just work already inside the model.
 

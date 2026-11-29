@@ -66,6 +66,11 @@ class ParkingService:
         self.detection_cache = TTLCache(settings.cache_ttl_seconds)
         self.user_cache = TTLCache(settings.user_cache_ttl_seconds)
         self.annotation_cache = TTLCache(settings.cache_ttl_seconds)
+        # The frame each cached count came from. Without it, viewing a car park took a new
+        # photo, so within one TTL the ranking described frame A while the image showed
+        # frame B with different numbers, and the new count silently replaced the old one.
+        # One JPEG per car park, about 150 KB: under 20 MB at 99 car parks.
+        self.frame_cache = TTLCache(settings.cache_ttl_seconds)
         self._pending: dict[str, asyncio.Future] = {}   # single-flight per car park
         self.shed_count = 0
         # Admission control. The previous version asked the detector for its in-flight
@@ -134,21 +139,21 @@ class ParkingService:
                             *(asyncio.to_thread(_decode, p.data) for _, _, p in ok),
                             return_exceptions=True)
                         usable, images = [], []
-                        for (cp, fut, _), img in zip(ok, decoded, strict=True):
+                        for (cp, fut, photo), img in zip(ok, decoded, strict=True):
                             if isinstance(img, Exception):
                                 failed += 1
                                 log.warning("decode failed", extra={"data": {"carpark_id": cp.carpark_id,
                                                                             "error": str(img)}})
                                 _fail_single_flight(fut, img)
                             else:
-                                usable.append((cp, fut))
+                                usable.append((cp, fut, photo))
                                 images.append(img)
-                        ok = [(cp, fut, None) for cp, fut in usable]
+                        ok = usable
                     if ok:
                         dets = await self.detector.predict_batch(images, hold=hold)
-                        for (cp, fut, _), det in zip(ok, dets, strict=True):
+                        for (cp, fut, photo), det in zip(ok, dets, strict=True):
                             inference_ms += det.inference_ms
-                            self._store(cp, det)
+                            self._store(cp, det, photo.data)
                             results[cp] = det
                             # A waiter that timed out may already have finished this future.
                             if not fut.done():
@@ -181,12 +186,19 @@ class ParkingService:
             raise CarParkNotFound(carpark_id)
         if (hit := self.annotation_cache.get(carpark_id)) is not None:
             return AnnotateOutcome(cp, hit, cached=True)
+        # Draw on the frame behind the current count when there is one, so the image and the
+        # ranking agree. Only a car park with no fresh count gets a new photo.
+        frame = self.frame_cache.get(carpark_id)
         with self._admission() as hold:
-            photo = await self.camera.take_photo(cp)      # may raise CameraError
-            image = await asyncio.to_thread(_decode, photo.data)
+            data = frame if frame is not None else (await self.camera.take_photo(cp)).data  # may raise CameraError
+            image = await asyncio.to_thread(_decode, data)
             det = (await self.detector.predict_batch([image], annotate=True, hold=hold))[0]
-        self._store(cp, det)
-        self.annotation_cache.set(carpark_id, det)
+        if frame is None:
+            self._store(cp, det, data)
+        # A detection that finished while this one ran has a newer frame; do not pin an
+        # annotation of the older one in front of it.
+        if frame is None or self.frame_cache.get(carpark_id) is frame:
+            self.annotation_cache.set(carpark_id, det)
         return AnnotateOutcome(cp, det, cached=False)
 
     # ------------------------------------------------------------------ helpers
@@ -224,10 +236,12 @@ class ParkingService:
     def in_flight(self) -> int:
         return self._admitted
 
-    def _store(self, cp: CarPark, det: DetectionResult) -> None:
+    def _store(self, cp: CarPark, det: DetectionResult, frame: bytes) -> None:
         # Cache the count-only result (drop the annotated image to keep memory small).
         self.detection_cache.set(cp.carpark_id, DetectionResult(det.available_spaces, det.occupied_spaces,
                                                                 det.confidence_score, det.inference_ms))
+        self.frame_cache.set(cp.carpark_id, frame)
+        self.annotation_cache.discard(cp.carpark_id)    # it showed the previous frame
         self.registry.update_status(cp.carpark_id, det.available_spaces, det.occupied_spaces, det.confidence_score)
 
     def stats(self) -> dict:

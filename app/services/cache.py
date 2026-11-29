@@ -46,6 +46,10 @@ class TTLCache:
                     self._data.pop(min(self._data, key=lambda k: self._data[k][0]))
             self._data[key] = (now + self.ttl, value)
 
+    def discard(self, key: Hashable) -> None:
+        with self._lock:
+            self._data.pop(key, None)
+
     def __len__(self) -> int:
         return len(self._data)
 
