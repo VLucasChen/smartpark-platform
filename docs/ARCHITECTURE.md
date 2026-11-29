@@ -47,6 +47,10 @@ flowchart TD
 Photos are I/O, so they are awaited concurrently on the event loop. Inference is CPU-bound, so it
 runs on a worker thread; on the event loop it would freeze every other request.
 
+`GET /api/annotate-carpark` draws on the frame behind the car park's current count when one is
+cached, so the image and the ranking always describe the same moment. The web client at `/` is
+three static files served by the same process.
+
 ## Decisions that carry the design
 
 | Decision | Why | Evidence |
@@ -88,6 +92,7 @@ four above 240 users; duplicated per-pod caches are a candidate cause that was n
 | The admission slot was taken after the photos were fetched | With a limit of 2, 20 concurrent requests were all admitted; now 2 admitted, 18 shed. The slot is also held until the worker thread finishes, because cancelling an `await` does not stop a running thread |
 | The benchmark script averaged Locust's cumulative average | A step that averaged 87.2 ms was reported as 618.8 ms |
 | Locust appends to an existing history CSV | Two runs merged into one file produced negative rates; each point now starts from empty files, and a validator checks it |
+| Viewing a car park took a new photo while its count was still cached | Found when the web client put both on one screen: the ranking said 57 free, the image said 15, and the new count overwrote the old. The frame behind each count is now cached with it for the same 60 s, annotation draws on that frame, and a new count retires the old annotation. Added after the benchmark |
 
 ## Next
 

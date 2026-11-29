@@ -29,8 +29,8 @@ demo_data/images:
 	$(PYTHON) scripts/make_demo_images.py demo_data/images
 
 demo: install demo_data/images
-	@echo "Swagger:   http://localhost:8000/docs"
-	@echo "Dashboard: http://localhost:8000/api/ops/dashboard   (results are random: fake detector)"
+	@echo "Web client: http://localhost:8000   (counts are made up: stand-in detector)"
+	@echo "Swagger:    http://localhost:8000/docs"
 	SMARTPARK_DETECTOR_BACKEND=fake SMARTPARK_CAMERA_MODE=local \
 	SMARTPARK_IMAGES_DIR=demo_data/images $(BIN)/uvicorn app.main:app --port 8000
 

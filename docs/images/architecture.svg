@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">SmartPark architecture</title>
+  <desc id="d">Clients reach an L4 load balancer on Google Kubernetes Engine. Each pod runs FastAPI with three caches, admission control and a YOLO worker thread. An autoscaler scales pods on CPU, a headless service lets pods merge active-user sets, and an init container pulls the model and images from Cloud Storage.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#57606a"/>
+    </marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#1f6feb"/>
+    </marker>
+    <style>
+      .t  { font-size: 15px; font-weight: 600; fill: #1f2328; }
+      .s  { font-size: 12.5px; fill: #57606a; }
+      .lb { font-size: 12px; font-weight: 600; fill: #1f6feb; letter-spacing: .02em; }
+      .box  { fill: #ffffff; stroke: #d0d7de; stroke-width: 1.2; }
+      .hot  { fill: #ffffff; stroke: #1f6feb; stroke-width: 1.6; }
+      .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
+      .blue { stroke: #1f6feb; stroke-width: 1.6; fill: none; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="560" rx="14" fill="#ffffff"/>
+
+  <!-- Clients -->
+  <rect class="box" x="28" y="188" width="164" height="72" rx="10"/>
+  <text class="t" x="110" y="218" text-anchor="middle">Web client &amp; API</text>
+  <text class="s" x="110" y="240" text-anchor="middle">browser, Swagger, apps</text>
+
+  <rect class="box" x="28" y="300" width="164" height="64" rx="10" stroke-dasharray="5 4"/>
+  <text class="t" x="110" y="327" text-anchor="middle">Locust</text>
+  <text class="s" x="110" y="347" text-anchor="middle">step-load benchmark</text>
+
+  <!-- Load balancer -->
+  <rect class="box" x="236" y="218" width="172" height="80" rx="10"/>
+  <text class="t" x="322" y="248" text-anchor="middle">Load balancer</text>
+  <text class="s" x="322" y="268" text-anchor="middle">L4 Service, binds</text>
+  <text class="s" x="322" y="285" text-anchor="middle">per connection</text>
+
+  <path class="edge" d="M192 224 H214 V250 H232" marker-end="url(#a)"/>
+  <path class="edge" d="M192 332 H214 V266 H232" marker-end="url(#a)"/>
+
+  <!-- Bucket -->
+  <rect class="box" x="236" y="420" width="172" height="76" rx="10"/>
+  <text class="t" x="322" y="450" text-anchor="middle">Cloud Storage</text>
+  <text class="s" x="322" y="471" text-anchor="middle">YOLO weights + images</text>
+
+  <!-- Cluster -->
+  <rect x="438" y="28" width="738" height="504" rx="14" fill="#f3f7ff" stroke="#b6cdf7" stroke-width="1.2"/>
+  <text class="lb" x="458" y="54">GKE CLUSTER · e2-standard-4 NODES · THREE PODS PER NODE</text>
+
+  <!-- Pod stack -->
+  <rect x="478" y="88" width="420" height="408" rx="12" fill="#ffffff" stroke="#d0d7de" opacity=".55"/>
+  <rect x="470" y="80" width="420" height="408" rx="12" fill="#ffffff" stroke="#d0d7de" opacity=".8"/>
+  <rect x="462" y="72" width="420" height="408" rx="12" fill="#ffffff" stroke="#8c959f" stroke-width="1.2"/>
+  <text class="t" x="482" y="100">Pod × N</text>
+  <text class="s" x="548" y="100">1 vCPU · 1.5 GiB · requests = limits (Guaranteed QoS)</text>
+
+  <rect class="hot" x="482" y="116" width="380" height="46" rx="8"/>
+  <text class="t" x="672" y="137" text-anchor="middle">FastAPI on an asyncio event loop</text>
+  <text class="s" x="672" y="154" text-anchor="middle">photos fetched concurrently · one error shape</text>
+
+  <rect class="box" x="482" y="178" width="118" height="62" rx="8"/>
+  <text class="t" x="541" y="203" text-anchor="middle">User cache</text>
+  <text class="s" x="541" y="223" text-anchor="middle">(uuid, n) · 5 s</text>
+  <rect class="box" x="613" y="178" width="118" height="62" rx="8"/>
+  <text class="t" x="672" y="203" text-anchor="middle">Detections</text>
+  <text class="s" x="672" y="223" text-anchor="middle">60 s · single-flight</text>
+  <rect class="box" x="744" y="178" width="118" height="62" rx="8"/>
+  <text class="t" x="803" y="203" text-anchor="middle">Frames</text>
+  <text class="s" x="803" y="223" text-anchor="middle">annotated · 60 s</text>
+
+  <rect class="box" x="482" y="256" width="380" height="46" rx="8"/>
+  <text class="t" x="672" y="277" text-anchor="middle">Admission control</text>
+  <text class="s" x="672" y="294" text-anchor="middle">at most 32 in flight, then 503 + Retry-After</text>
+
+  <rect class="hot" x="482" y="318" width="380" height="58" rx="8"/>
+  <text class="t" x="672" y="342" text-anchor="middle">YOLO on one worker thread</text>
+  <text class="s" x="672" y="362" text-anchor="middle">batches of ≤ 6 · torch pinned to 1 thread · 60 s deadline</text>
+
+  <rect class="box" x="482" y="392" width="380" height="40" rx="8" stroke-dasharray="5 4"/>
+  <text class="s" x="672" y="417" text-anchor="middle"><tspan class="t" style="font-size:13.5px">Init container</tspan>  copies model + images into an emptyDir</text>
+
+  <text class="s" x="672" y="462" text-anchor="middle">probes: /healthz shallow · /readyz runs a real forward pass</text>
+
+  <path class="blue" d="M408 258 H458" marker-end="url(#ab)"/>
+  <path class="edge" d="M408 458 H440 V412 H478" marker-end="url(#a)"/>
+
+  <!-- Control plane side -->
+  <rect class="box" x="922" y="80" width="232" height="72" rx="10"/>
+  <text class="t" x="1038" y="110" text-anchor="middle">HorizontalPodAutoscaler</text>
+  <text class="s" x="1038" y="131" text-anchor="middle">CPU 60% · 1 to 8 pods</text>
+
+  <rect class="box" x="922" y="176" width="232" height="86" rx="10"/>
+  <text class="t" x="1038" y="206" text-anchor="middle">Headless Service</text>
+  <text class="s" x="1038" y="227" text-anchor="middle">pods find each other by DNS;</text>
+  <text class="s" x="1038" y="244" text-anchor="middle">active users = union of uuid sets</text>
+
+  <rect class="box" x="922" y="286" width="232" height="86" rx="10"/>
+  <text class="t" x="1038" y="316" text-anchor="middle">Safe rollouts</text>
+  <text class="s" x="1038" y="337" text-anchor="middle">maxUnavailable 0 · PDB ·</text>
+  <text class="s" x="1038" y="354" text-anchor="middle">graceful drain on SIGTERM</text>
+
+  <rect class="box" x="922" y="396" width="232" height="86" rx="10"/>
+  <text class="t" x="1038" y="426" text-anchor="middle">Operations</text>
+  <text class="s" x="1038" y="447" text-anchor="middle">JSON logs with request ids ·</text>
+  <text class="s" x="1038" y="464" text-anchor="middle">request log · live dashboard</text>
+
+  <path class="edge" d="M922 116 H900" marker-end="url(#a)"/>
+  <path class="edge" d="M900 219 H922" marker-start="url(#a)" marker-end="url(#a)"/>
+</svg>
