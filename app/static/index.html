@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SmartPark</title>
+  <meta name="description" content="Find the car parks with the most free spaces, counted by a YOLO detector on camera images.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f6feb'/%3E%3Cpath d='M11 24V8h6.5a5 5 0 0 1 0 10H11' fill='none' stroke='white' stroke-width='3.2' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="/" aria-label="SmartPark home">
+        <span class="brand-mark" aria-hidden="true">P</span>SmartPark
+      </a>
+      <nav aria-label="Sections">
+        <a href="#find">Find</a>
+        <a href="#carparks">Car parks</a>
+        <a href="#ops">Operations</a>
+        <a href="/docs">API</a>
+      </nav>
+    </div>
+  </header>
+
+  <div id="demo-banner" class="banner" hidden>
+    <div class="wrap">
+      <strong>Demo mode.</strong> A stand-in detector is running on synthetic images, so the occupancy numbers are made up.
+      Caching, admission control, error handling and the operations data are the real ones.
+    </div>
+  </div>
+
+  <main class="wrap">
+    <section class="intro">
+      <h1>Which car park has a space?</h1>
+      <p>SmartPark samples car-park cameras, counts free and occupied bays with a YOLO detector, and
+        returns the car parks with the most free spaces. Every number on this page comes from the
+        service's own API.</p>
+    </section>
+
+    <section id="find" class="card" aria-labelledby="find-title">
+      <div class="card-head">
+        <h2 id="find-title">Find a car park</h2>
+        <span class="hint">GET /api/find-carparks</span>
+      </div>
+      <form id="find-form" class="row">
+        <label for="n">Car parks to return</label>
+        <select id="n" name="n">
+          <option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option>
+          <option>6</option><option>8</option><option>10</option>
+        </select>
+        <button type="submit" class="primary" id="find-btn">Find spaces</button>
+      </form>
+      <p id="find-meta" class="meta" aria-live="polite"></p>
+      <ol id="find-results" class="results"></ol>
+    </section>
+
+    <section id="carparks" class="card" aria-labelledby="cp-title">
+      <div class="card-head">
+        <h2 id="cp-title">Car parks</h2>
+        <span class="hint">GET /api/ops/carparks · /api/annotate-carpark</span>
+      </div>
+      <div class="split">
+        <div>
+          <p id="cp-summary" class="meta"></p>
+          <div class="table-scroll">
+            <table class="cp-table">
+              <thead><tr><th scope="col">Car park</th><th scope="col" class="num">Free</th><th scope="col" class="num">Taken</th><th scope="col">Last seen</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
+              <tbody id="cp-body"></tbody>
+            </table>
+          </div>
+        </div>
+        <figure class="viewer" id="viewer">
+          <div class="viewer-frame" id="viewer-frame">
+            <p class="placeholder">Choose <b>View</b> on a car park to run the detector on its camera.</p>
+          </div>
+          <figcaption id="viewer-caption" class="meta"></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="ops" class="card" aria-labelledby="ops-title">
+      <div class="card-head">
+        <h2 id="ops-title">Operations</h2>
+        <span class="hint">refreshes every 5 s</span>
+      </div>
+      <div class="tiles" id="tiles"></div>
+      <p class="meta" id="ops-note"></p>
+      <div class="ops-links">
+        <a href="/api/ops/dashboard">Full dashboard</a>
+        <a href="/api/ops/requests?limit=50">Request log (JSON)</a>
+        <a href="/api/ops/stats">Pod internals (JSON)</a>
+        <a href="/docs">Swagger</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    SmartPark · FastAPI, YOLO, Kubernetes ·
+    <a href="https://github.com/VLucasChen/smartpark-platform">Source on GitHub</a>
+  </footer>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

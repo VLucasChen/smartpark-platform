@@ -9,10 +9,12 @@ import asyncio
 import logging
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app import __version__
 from app.config import Settings, get_settings
@@ -27,6 +29,7 @@ from app.services.registry import CarParkRegistry
 from app.services.request_log import RequestLog
 
 log = logging.getLogger("smartpark.main")
+STATIC_DIR = Path(__file__).parent / "static"
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -68,9 +71,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(ops.router)
     app.include_router(health.router)
 
+    # The web client is three static files served by the API itself: same origin, so no CORS,
+    # and nothing to build or deploy separately.
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
     @app.get("/", include_in_schema=False)
     async def index():
-        return RedirectResponse("/docs")
+        return FileResponse(STATIC_DIR / "index.html")
 
     def _request_id(request: Request) -> str:
         return getattr(request.state, "request_id", None) or request_id_var.get()
