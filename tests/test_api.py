@@ -1,6 +1,7 @@
 import base64
 import io
 import time
+import types
 
 from PIL import Image
 
@@ -266,6 +267,33 @@ def test_readyz_never_blocks_on_inference_when_a_verdict_exists(images_dir):
             f"/readyz blocked for {elapsed:.1f}s on inference — the kubelet times out at 3 s "
             "and would mark a merely-busy pod NotReady"
         )
+
+
+def test_the_first_readyz_probe_does_not_depend_on_the_host_uptime(images_dir, monkeypatch):
+    """/readyz answered 500 on a freshly booted host.
+
+    "Never probed" was inferred from `time.monotonic() - 0.0 >= cache window`, but monotonic
+    time counts from the host's boot. Cloud Run's sandboxes had been up for seconds, so the
+    first probe was judged fresh, no refresh started, and the handler awaited None. GKE nodes
+    had been up for days, so it never showed there.
+    """
+    from fastapi.testclient import TestClient
+
+    from app.config import Settings
+    from app.main import create_app
+    from app.routers import health
+
+    s = Settings(detector_backend="fake", camera_mode="local", images_dir=images_dir,
+                 num_carparks=10, readiness_probe_cache_seconds=30, log_level="WARNING",
+                 _env_file=None)
+    with TestClient(create_app(s)) as c:
+        health._last_probe = (0.0, False)
+        health._refresh = None
+        # A host up for 5 seconds. Only this module's clock is replaced: patching
+        # time.monotonic itself would freeze the event loop's clock and hang the test.
+        monkeypatch.setattr(health, "time", types.SimpleNamespace(monotonic=lambda: 5.0))
+        r = c.get("/readyz")
+        assert r.status_code == 200 and r.json()["status"] == "ready"
 
 
 def test_a_corrupt_frame_is_a_camera_fault_not_a_server_fault(images_dir):

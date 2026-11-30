@@ -71,7 +71,10 @@ async def readyz(request: Request):
     detector = request.app.state.parking.detector
     cache_seconds = request.app.state.settings.readiness_probe_cache_seconds
     cached_at, cached_ok = _last_probe
-    stale = cache_seconds <= 0 or time.monotonic() - cached_at >= cache_seconds
+    # "Never probed" must not be inferred from the clock: time.monotonic() counts from the
+    # host's boot, so on a freshly started host (Cloud Run's sandboxes) `now - 0.0` can be
+    # smaller than the cache window and a first probe would be skipped, leaving nothing to await.
+    stale = cached_at == 0.0 or cache_seconds <= 0 or time.monotonic() - cached_at >= cache_seconds
 
     global _refresh_started, _refresh_images
     if stale and (_refresh is None or _refresh.done()):
