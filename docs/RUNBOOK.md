@@ -55,9 +55,9 @@ pip install -r requirements-dev.txt && pytest      # 28 tests, ~2 s
 |---|---|
 | `app/main.py` | FastAPI app factory, lifespan (loads model → marks pod ready), global error handlers |
 | `app/config.py` | All settings, overridable with `SMARTPARK_*` env vars (ConfigMap in K8s) |
-| `app/routers/core.py` | `/api/find-carparks`, `/api/annotate-carpark` |
+| `app/routers/core.py` | `/api/find-carparks` and `/api/annotate-carpark`, the two calls a driver's app makes |
 | `app/routers/camera.py` | Simulated camera `/api/takephoto` |
-| `app/routers/ops.py` | `/api/ops/carparks`, `/api/ops/active-users`, `/api/ops/requests`, `/api/ops/dashboard` |
+| `app/routers/ops.py` | Operator calls: `/api/ops/carparks`, `/api/ops/active-users`, `/api/ops/requests`, `/api/ops/stats` and `/api/ops/dashboard` |
 | `app/routers/health.py` | `/healthz` (liveness) and `/readyz` (readiness) probes |
 | `app/services/detector.py` | YOLO wrapper: model pool + thread pool, batched inference, annotated JPEG |
 | `app/services/parking.py` | Business logic: 2n sampling, caches, single-flight, load shedding, ranking |
@@ -225,7 +225,7 @@ Interactive mode: `locust -f locust/locustfile.py --host http://<LB-IP>` then op
 ### Known limitations
 
 * The request log, caches and dashboard are **per pod**: with N replicas each pod sees ~1/N of the
-  traffic. the active-users count is the one place where that would change an answer the API promises — "the
+  traffic. The active-users count is the one place where that would change the answer, because the question is "the
   number of users who used the platform" — so it fans out: the pod that receives the query
   resolves the headless Service `smartpark-api-peers`, which DNS answers with one address per
   ready pod, asks each for the **set of uuids** in its own log (`?scope=local`) and merges them.

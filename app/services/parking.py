@@ -7,7 +7,7 @@
   3. for each car park: serve from the per-car-park detection cache, or join
      an in-progress detection ("single-flight"), or fetch the photo + run YOLO;
   4. all uncached photos are fetched concurrently and sent to YOLO as **one
-     batch**; results are cached and pushed to the registry (for the car-park list);
+     batch**; results are cached and pushed to the registry (for /api/ops/carparks);
   5. sort by available spaces and return the top n.
 
 Load shedding: if more than ``inference_queue_limit`` batches are already in

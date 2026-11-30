@@ -3,11 +3,11 @@
 The platform "discovers" car parks at startup: we generate ``num_carparks``
 deterministic entries (ids ``CBD_001``…) each with a camera URL.  The registry
 also keeps the last known detection per car park so the operator API
-The car-park list can show current availability without re-running the model.
+(`/api/ops/carparks`) can show current availability without re-running the model.
 
 In a production system this table would live in a database / config service;
 for this project an in-memory table seeded from configuration is sufficient
-is a deliberate choice.
+and is enough here: how the platform discovers car parks is a design choice.
 """
 
 import random
@@ -69,7 +69,7 @@ class CarParkRegistry:
         """k random car parks (k is clamped to the registry size)."""
         return random.sample(self.all(), min(k, len(self._carparks)))
 
-    # --- last known status ---
+    # --- last known status (served by /api/ops/carparks) ---
     def update_status(self, carpark_id: str, available: int, occupied: int, confidence: float) -> None:
         with self._lock:
             self._status[carpark_id] = CarParkStatus(available, occupied, confidence, datetime.now(UTC))

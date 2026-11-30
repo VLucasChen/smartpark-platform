@@ -6,7 +6,8 @@ halves:
 
 * ``capture()``     – the camera side: pick a random file and return its bytes.
 * ``take_photo()``  – the platform side: fetch the photo from the car park's
-  camera URL over HTTP (``camera_mode=http``, the default) or short-circuit to ``capture()`` in-process (``camera_mode=local``,
+  camera URL over HTTP (``camera_mode=http``, the default and what a real
+  deployment does) or short-circuit to ``capture()`` in-process (``camera_mode=local``,
   handy for tests / single-process experiments).
 """
 

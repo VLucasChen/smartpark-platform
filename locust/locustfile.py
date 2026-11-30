@@ -35,7 +35,7 @@ class ParkingUser(HttpUser):
 
     @task(8)
     def find_carparks(self):
-        # The distribution is weighted towards the documented example (n=3) but deliberately
+        # The distribution is weighted towards a typical request (n=3) but deliberately
         # includes the maximum (n=10, i.e. 2n=20 images). An earlier version stopped at 5
         # and therefore never exercised the worst case — which is why an OOM on large
         # requests survived a full 1/2/4/8 benchmark undetected. A load model that cannot

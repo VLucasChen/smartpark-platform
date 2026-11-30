@@ -13,7 +13,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import __version__
@@ -30,6 +30,41 @@ from app.services.request_log import RequestLog
 
 log = logging.getLogger("smartpark.main")
 STATIC_DIR = Path(__file__).parent / "static"
+
+API_DESCRIPTION = """\
+Find the car parks with the most free spaces, counted by a YOLO detector on camera frames.
+
+**How a count is made.** Each car park has a camera. A request samples some of them, runs the detector on the
+frames it has no recent count for, and ranks the car parks by free bays. The count describes the frame it was
+made from, not the live car park, and it can be up to 60 seconds old.
+
+**Errors.** Every error has one shape, `{status, msg, request_id}`, and its own status code: `404` unknown car
+park, `422` invalid parameters, `502` a camera or frame failed, `503` overloaded (with `Retry-After`), `504` past
+the 60 second deadline. The `request_id` is also sent as the `x-request-id` header and written to the server log.
+
+**Demo mode.** A hosted demo runs a stand-in detector on synthetic images, so its counts are made up. The
+`/api/ops/stats` response says which detector is running.
+"""
+
+API_TAGS = [
+    {"name": "Car parks", "description": "The two calls a driver's app makes: rank car parks by free spaces, "
+                                         "and view the camera frame behind a count."},
+    {"name": "Camera", "description": "The simulated camera the platform reads frames from."},
+    {"name": "Operations", "description": "For the people running the service: the status of every car park, "
+                                          "active users across pods, the request log, cache and load-shedding "
+                                          "statistics, and a dashboard."},
+    {"name": "Health", "description": "Kubernetes probes. Liveness is shallow; readiness runs a real forward pass."},
+]
+
+REFERENCE_HTML = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartPark API reference</title></head>
+<body>
+<script id="api-reference" data-url="/openapi.json"
+        data-configuration='{"theme":"default","layout":"modern","hideDownloadButton":false}'></script>
+<script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.75.0/dist/browser/standalone.js"></script>
+</body></html>
+"""
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -61,7 +96,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             log.info("shutdown complete")
 
     app = FastAPI(title="SmartPark API", version=__version__, lifespan=lifespan,
-                  description="ML-based cloud parking platform")
+                  description=API_DESCRIPTION, openapi_tags=API_TAGS,
+                  contact={"name": "Lucas Huang", "url": "https://github.com/VLucasChen/smartpark-platform"},
+                  license_info={"name": "MIT", "url": "https://opensource.org/licenses/MIT"})
     app.add_middleware(RequestContextMiddleware)
     if settings.max_requests_per_connection:
         app.add_middleware(ConnectionRecyclingMiddleware,
@@ -78,6 +115,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/", include_in_schema=False)
     async def index():
         return FileResponse(STATIC_DIR / "index.html")
+
+    @app.get("/reference", include_in_schema=False, response_class=HTMLResponse)
+    async def reference():
+        """The API reference page. Swagger UI stays at /docs for trying calls."""
+        return HTMLResponse(REFERENCE_HTML)
 
     def _request_id(request: Request) -> str:
         return getattr(request.state, "request_id", None) or request_id_var.get()

@@ -228,7 +228,7 @@ is the most transferable finding in the project.
 
 ## 6. Observability
 
-### the active-users count across replicas
+### Active users across replicas
 
 | | |
 |---|---|

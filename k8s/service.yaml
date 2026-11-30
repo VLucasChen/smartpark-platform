@@ -10,7 +10,7 @@ spec:
     - {name: http, port: 80, targetPort: http, protocol: TCP}
 ---
 # Headless Service: no cluster IP, so its DNS name resolves to one A record per ready pod.
-# the active-users count must report the users of the platform, but the request log it is derived from
+# The active-users count must cover the platform, but the request log it is derived from
 # lives in each pod's memory. The endpoint resolves this name to find its peers and merges
 # their uuid sets, which needs no shared store, no Kubernetes API access and no extra cost.
 apiVersion: v1

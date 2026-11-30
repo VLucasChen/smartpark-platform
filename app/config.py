@@ -116,7 +116,7 @@ class Settings(BaseSettings):
     request_log_size: int = 20000
     active_window_seconds: int = 30
 
-    # the active-users count counts the users of the platform, but the request log it is derived from is per
+    # The active-users count covers the whole platform, but the request log it is derived from is per
     # pod: the load balancer sends the operator's query to one replica, which has only seen its
     # own share of the traffic. The endpoint therefore asks every replica for its set of uuids
     # and merges them. Peers are found through a headless Service (k8s/service.yaml), which

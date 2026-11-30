@@ -21,7 +21,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from PIL import Image
 
-router = APIRouter(tags=["health"])
+router = APIRouter(tags=["Health"])
 log = logging.getLogger("smartpark.health")
 
 # (monotonic timestamp, healthy). timestamp 0.0 means "never probed".
@@ -57,13 +57,22 @@ async def _run_probe(detector) -> None:
     _last_probe = (time.monotonic(), healthy)
 
 
-@router.get("/healthz")
+@router.get("/healthz", summary="Liveness: is the process alive?")
 async def healthz():
+    """Deliberately shallow. A deep check here would restart a pod that is merely slow."""
     return {"status": "ok"}
 
 
-@router.get("/readyz")
+@router.get(
+    "/readyz", summary="Readiness: can this pod serve a request?",
+    responses={503: {"description": "Still starting, or the model cannot run inference.",
+                     "content": {"application/json": {"example": {"status": "starting"}}}}})
 async def readyz(request: Request):
+    """Reports the result of a real forward pass, refreshed in the background.
+
+    The probe answers from the last result at once instead of waiting for inference, because a
+    probe that waits times out on a busy pod and takes a healthy pod out of the Service.
+    """
     global _refresh
     if not getattr(request.app.state, "ready", False):
         return JSONResponse(status_code=503, content={"status": "starting"})

@@ -37,7 +37,7 @@ data:
   # Unnecessary behind an L7 load balancer.
   SMARTPARK_MAX_REQUESTS_PER_CONNECTION: "0"
   SMARTPARK_LOG_LEVEL: "INFO"
-  # the active-users count fan-out: the headless Service above resolves to every ready pod, so the
+  # Active-users fan-out: the headless Service above resolves to every ready pod, so the
   # operator's query merges all replicas' request logs instead of answering from one.
   SMARTPARK_PEER_SERVICE: "smartpark-api-peers.default.svc.cluster.local"
   # Where the init container fetches runtime assets from (public-read GCS bucket).

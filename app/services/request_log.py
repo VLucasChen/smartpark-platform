@@ -53,7 +53,7 @@ class RequestLog:
     def active_uuids(self, window_seconds: int) -> tuple[set[str], int]:
         """The uuids themselves, so several pods' answers can be merged without double count.
 
-        the active-users count asks for the users of the *platform*, and this log lives in one pod's memory.
+        The active-users count is for the *platform*, and this log lives in one pod's memory.
         Counts cannot be added up: the same user reaching two pods would be counted twice.
         The sets can be merged, so the fan-out in the router exchanges these instead.
         """

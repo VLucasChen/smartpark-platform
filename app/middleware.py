@@ -73,7 +73,7 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         finally:
             latency_ms = (time.perf_counter() - start) * 1000
             path = request.url.path
-            # Keep an in-memory log of every request (feeds active users and the dashboard).
+            # Keep an in-memory log of every request (feeds the active-users count and the dashboard).
             request_log = getattr(request.app.state, "request_log", None)
             if request_log is not None:
                 request_log.record(path=path, user_uuid=user_uuid, status=status, latency_ms=latency_ms)
