@@ -12,13 +12,16 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import __version__
 from app.config import Settings, get_settings
-from app.logging_config import configure_logging, request_id_var
+from app.errors import error_response
+from app.logging_config import configure_logging
 from app.middleware import ConnectionRecyclingMiddleware, RequestContextMiddleware
 from app.routers import camera, core, health, ops
 from app.services.camera import CameraService
@@ -38,9 +41,11 @@ Find the car parks with the most free spaces, counted by a YOLO detector on came
 frames it has no recent count for, and ranks the car parks by free bays. The count describes the frame it was
 made from, not the live car park, and it can be up to 60 seconds old.
 
-**Errors.** Every error has one shape, `{status, msg, request_id}`, and its own status code: `404` unknown car
-park, `422` invalid parameters, `502` a camera or frame failed, `503` overloaded (with `Retry-After`), `504` past
-the 60 second deadline. The `request_id` is also sent as the `x-request-id` header and written to the server log.
+**Errors.** Every error has `status`, `msg` and `request_id`, and its own status code: `404` unknown car park or
+path, `422` invalid parameters, `502` a camera or frame failed, `503` overloaded (with `Retry-After`), `504` past
+the 60 second deadline. Some add the fields of the call, such as `carpark_id`, and a validation error adds `errors`.
+The `request_id` is also sent as the `x-request-id` header and written to the server log. The health probes are for
+Kubernetes and answer with a small `status` body of their own.
 
 **Demo mode.** A hosted demo runs a stand-in detector, not YOLO, that counts the cars in synthetic pictures, so its counts match the picture but are not real detections. The
 `/api/ops/stats` response says which detector is running.
@@ -121,22 +126,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """The API reference page. Swagger UI stays at /docs for trying calls."""
         return HTMLResponse(REFERENCE_HTML)
 
-    def _request_id(request: Request) -> str:
-        return getattr(request.state, "request_id", None) or request_id_var.get()
-
     @app.exception_handler(RequestValidationError)
     async def validation_handler(request: Request, exc: RequestValidationError):
-        rid = _request_id(request)
-        return JSONResponse(status_code=422, headers={"x-request-id": rid},
-                            content={"status": "error", "msg": "invalid request parameters",
-                                     "errors": exc.errors(), "request_id": rid})
+        return error_response(request, 422, "invalid request parameters", errors=jsonable_encoder(exc.errors()))
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_handler(request: Request, exc: StarletteHTTPException):
+        # The framework's own errors, such as an unknown path or a wrong method, would otherwise
+        # answer {"detail": ...}, a shape no other error in this API has.
+        return error_response(request, exc.status_code, str(exc.detail), headers=getattr(exc, "headers", None))
 
     @app.exception_handler(Exception)
     async def unhandled_handler(request: Request, exc: Exception):
         log.exception("unhandled error")
-        rid = _request_id(request)
-        return JSONResponse(status_code=500, headers={"x-request-id": rid},
-                            content={"status": "error", "msg": "internal server error", "request_id": rid})
+        return error_response(request, 500, "internal server error")
 
     return app
 

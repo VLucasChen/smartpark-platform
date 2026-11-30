@@ -4,8 +4,8 @@ import asyncio
 import logging
 
 from fastapi import APIRouter, Query, Request
-from fastapi.responses import JSONResponse
 
+from app.errors import error_response
 from app.routers import _docs
 from app.schemas import AnnotateResponse, FindCarparksResponse
 from app.services.camera import CameraError
@@ -65,17 +65,14 @@ async def find_carparks(
     except TimeoutError:
         log.warning("request timed out", extra={"data": {"uuid": uuid, "n": n,
                                                          "timeout_s": settings.request_timeout_seconds}})
-        return JSONResponse(status_code=504, headers={"Retry-After": "5"},
-                            content={"uuid": uuid, "status": "error", "requested_n": requested_n, "results": [],
-                                     "msg": f"request exceeded {settings.request_timeout_seconds:.0f}s deadline"})
+        return error_response(request, 504, f"request exceeded {settings.request_timeout_seconds:.0f}s deadline",
+                              headers={"Retry-After": "5"}, uuid=uuid, requested_n=requested_n, results=[])
     except ServiceOverloaded:
-        return JSONResponse(status_code=503, headers={"Retry-After": "1"},
-                            content={"uuid": uuid, "status": "error", "msg": "service overloaded, retry shortly",
-                                     "requested_n": requested_n, "results": []})
+        return error_response(request, 503, "service overloaded, retry shortly", headers={"Retry-After": "1"},
+                              uuid=uuid, requested_n=requested_n, results=[])
     if not out.results:
-        return JSONResponse(status_code=502,
-                            content={"uuid": uuid, "status": "error", "msg": "all car park cameras failed",
-                                     "requested_n": requested_n, "results": []})
+        return error_response(request, 502, "all car park cameras failed",
+                              uuid=uuid, requested_n=requested_n, results=[])
     if out.failed:
         notes.append(f"{out.failed} camera(s) unavailable and skipped")
     if out.cached:
@@ -112,18 +109,16 @@ async def annotate_carpark(
         out = await asyncio.wait_for(svc.annotate(carpark_id), timeout=timeout)
     except TimeoutError:
         log.warning("annotate timed out", extra={"data": {"carpark_id": carpark_id, "timeout_s": timeout}})
-        return JSONResponse(status_code=504, headers={"Retry-After": "5"},
-                            content={"carpark_id": carpark_id, "status": "error",
-                                     "msg": f"request exceeded {timeout:.0f}s deadline"})
+        return error_response(request, 504, f"request exceeded {timeout:.0f}s deadline",
+                              headers={"Retry-After": "5"}, carpark_id=carpark_id)
     except CarParkNotFound:
-        return JSONResponse(status_code=404, content={"carpark_id": carpark_id, "status": "error",
-                                                     "msg": f"unknown carpark_id {carpark_id!r}"})
+        return error_response(request, 404, f"unknown carpark_id {carpark_id!r}", carpark_id=carpark_id)
     except ServiceOverloaded:
-        return JSONResponse(status_code=503, headers={"Retry-After": "1"},
-                            content={"carpark_id": carpark_id, "status": "error", "msg": "service overloaded, retry shortly"})
+        return error_response(request, 503, "service overloaded, retry shortly", headers={"Retry-After": "1"},
+                              carpark_id=carpark_id)
     except CameraError as exc:
         log.warning("camera error", extra={"data": {"carpark_id": carpark_id, "error": str(exc)}})
-        return JSONResponse(status_code=502, content={"carpark_id": carpark_id, "status": "error", "msg": str(exc)})
+        return error_response(request, 502, str(exc), carpark_id=carpark_id)
     d = out.detection
     return AnnotateResponse(
         carpark_id=carpark_id, msg="served from cache" if out.cached else "success", name=out.carpark.name,

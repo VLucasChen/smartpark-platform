@@ -163,9 +163,9 @@ still evidence; a single number the evidence cannot distinguish is not claimed a
 |---|---|
 | Constraint | Readiness decides whether the load balancer sends traffic. If it can be true while the pod cannot serve, the balancer delivers users to a broken pod |
 | **Defect 1** | `/readyz` returned 200 whenever a boolean flag set at startup was true, so a pod whose model had since died stayed in rotation. It now runs a real forward pass |
-| **Defect 2** | The first deep version awaited the inference. Under overload that exceeded the kubelet's 3 s timeout **16 times in 99 s** and marked a healthy but busy pod NotReady, which with one replica empties the Service entirely. The probe now answers from the last verdict and refreshes in the background; the same overload produced **0** probe failures |
+| **Defect 2** | The first deep version awaited the inference. Under overload (99 car parks, 30 users, one pod, on the build that still had the thread defect below, and not repeated since) that exceeded the kubelet's 3 s timeout **16 times in 99 s** and marked a healthy but busy pod NotReady, which with one replica empties the Service entirely. The probe now answers from the last verdict and refreshes in the background; the same overload produced **0** probe failures |
 | Cache of 30 s | A forward pass costs 500 to 900 ms and the probe fires every 5 s, so probing every time would spend 10 to 18 % of a pod's capacity proving it has capacity. At 30 s that is 2 to 3 %. The cost is detection latency for a dead model |
-| Why `/healthz` stays shallow | A deep liveness check restarts a merely slow pod. Evidence: during the overload that failed readiness 16 times, liveness never failed once |
+| Why `/healthz` stays shallow | A deep liveness check restarts a merely slow pod. Evidence: during the overload that failed readiness 16 times, liveness never failed once. That was one pod at 30 users; the in-cluster runs at four and eight pods under far heavier load did see pods restart, cause unconfirmed ([EXPERIMENTS.md](EXPERIMENTS.md)) |
 
 ### `request_timeout_seconds: 60`
 

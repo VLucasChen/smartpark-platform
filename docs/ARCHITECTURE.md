@@ -56,12 +56,12 @@ operations data. The API reference is at `/reference`.
 
 | Decision | Why | Evidence |
 |---|---|---|
-| Cache detections for 60 s | Turns the cost from *requests x 2n* into *car parks / TTL*, independent of traffic | 10 s: 47% hit, 3.65 req/s. 60 s: 93.7%, 11.81 req/s (3.2x) |
+| Cache detections for 60 s | In principle bounds the cost by *car parks / TTL* (0.33 images a second for 20 car parks) instead of *requests x 2n*. Under load in the cluster a pod ran 1.1 to 1.9 images a second, two to three times that, which is unexplained | 10 s: 47% hit, 3.65 req/s. 60 s: 93.7%, 11.81 req/s (3.2x) |
 | 1 vCPU, requests = limits, 1 torch thread | The scheduler packs by requests; threads beyond the quota make the kernel throttle the container | 4 threads: 951 ms/img and 287 throttle events. 1 thread: 481 ms and 14 |
 | Chunk inference at 6 images | One 20-image pass needed about 2 GiB and was OOM-killed (exit 137) | Chunk 6: 851 MiB. Chunk 20: 1220 MiB, slower |
 | Shed above 32 in flight (503) | An unbounded queue turns overload into everyone timing out | Limit 16: 3.0% failures. Limit 32: 0% |
 | `imgsz` 448, confidence 0.40 | Cheapest input size that did not move the count; threshold chosen without labels, by agreement across resolutions | 448: 350 ms and 0.11% drift. 0.40: 0.04% disagreement |
-| Deep `/readyz`, refreshed in the background | A shallow probe keeps a dead model in rotation; awaiting inference in the probe evicts a busy pod | 16 probe timeouts in 99 s, then 0 |
+| Deep `/readyz`, refreshed in the background | A shallow probe keeps a dead model in rotation; awaiting inference in the probe evicts a busy pod | 16 probe timeouts in 99 s, then 0, measured with 99 car parks on the build that still had the thread defect and not repeated |
 | Merge uuid **sets** across pods for active users | One pod sees only part of the traffic, and counts cannot be added: a user who reached two pods would count twice | One pod saw 14 of 30 users, the merged answer was 30. With a user on both of two pods the pods answer 1 and 2, the sum is 3 and the merged answer is 2 |
 
 ## Failure modes have their own status codes

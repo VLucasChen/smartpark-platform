@@ -2,7 +2,7 @@
 
 <p align="center">
   <b>Which car park has a space, answered from camera images.</b><br>
-  A YOLO detection service on Google Kubernetes Engine, built to stay fast under load and measured to prove it.
+  A YOLO detection service on Google Kubernetes Engine, built to stay fast under load, with its load tests and what they did not settle written down.
 </p>
 
 <p align="center">
@@ -26,7 +26,7 @@
 
 A driver wants the nearest car park with free bays, and the only live signal is a camera over each lot. SmartPark samples
 the cameras, counts free and occupied bays with a YOLO detector, and returns the car parks with the most free spaces. The
-hard part is not the model but the service around it: inference takes about half a second per image on one CPU, so
+hard part is not the model but the service around it: inference takes roughly 350 to 480 ms per image on one CPU, so
 answering hundreds of users at once depends on caching, load shedding, autoscaling and honest measurement.
 
 <p align="center">
@@ -54,7 +54,7 @@ answering hundreds of users at once depends on caching, load shedding, autoscali
 ## Screens
 
 <p align="center">
-  <img src="docs/images/demo.gif" width="85%" alt="Walkthrough: find six car parks, keep those with at least 30 free, sort by the emptiest, then open the camera frame behind a count">
+  <img src="docs/images/demo.gif" width="85%" alt="Walkthrough: find six car parks, keep those with at least 30 free, sort by share free, then open the camera frame behind a count">
   <br><sub>Four steps in one session, recorded from the running page: find, filter, sort, and open the frame behind a count.</sub>
 </p>
 
@@ -66,7 +66,7 @@ answering hundreds of users at once depends on caching, load shedding, autoscali
 
 The client is three static files with no build step. A schematic map shows every car park as a block, coloured by how
 full it is, and the ranked list sits beside it. Choosing a car park on the map or in the list shows the camera frame
-behind its count. The list sorts by most free, emptiest or name, and a slider keeps only car parks with at least N free;
+behind its count. The list sorts by most spaces, highest share free or name, and a slider keeps only car parks with at least N free;
 the map dims the ones it hides. A shared link such as `/?n=5&min=30&sort=share` restores the view. The map is a
 schematic, laid out in order and labelled as such, because the platform has no coordinates for its car parks.
 
@@ -75,12 +75,13 @@ calls.
 
 ## Engineering decisions
 
-Each value below was chosen by measuring the alternatives on the deployed service; [DECISIONS.md](docs/DECISIONS.md)
-has the full evidence.
+The numbers below were chosen by measuring alternatives on the deployed service, and the last two entries are design
+choices with the test or run that checks them; [DECISIONS.md](docs/DECISIONS.md) has the evidence for each.
 
 - **Cache detections for 60 s, with single-flight.** Raising the detection TTL from 10 s to 60 s took the hit rate from
-  47% to 94% and throughput 3.2x. The cost stops being *requests x images per request* and becomes *car parks / TTL*,
-  independent of traffic.
+  47% to 94% and throughput 3.2x. In principle the detector's work stops depending on traffic and is bounded by *car
+  parks / TTL*: 0.33 images a second for 20 car parks at 60 s, or 0.67 with the annotated frames. Under load in the
+  cluster a pod ran 1.1 to 1.9 images a second, two to three times that, and I have not explained the gap.
 - **Shed load instead of queueing.** A limit of 16 in flight failed 3.0% of requests under load and 32 failed none. The
   slot is held until the worker thread really finishes, because cancelling an `await` does not stop a running thread.
 - **Bound memory by chunking.** A 20-image pass was OOM-killed at 1.5 GiB; chunks of 6 peak at 851 MiB.
@@ -89,7 +90,8 @@ has the full evidence.
   951 ms per image with 287 throttle events, 1 thread at 481 ms with 14.
 - **Readiness that tests the model without blocking on it.** `/readyz` reports the result of a real forward pass that
   is refreshed in the background. Awaiting inference inside the probe timed out 16 times in 99 s under load and marked
-  a healthy, busy pod as down.
+  a healthy, busy pod as down. That was measured with 99 car parks and 30 users, the setup whose "collapse" result was
+  later withdrawn (below); the probe figure itself was not repeated.
 - **Count users across replicas correctly.** Each pod logs only the requests it served, so one pod undercounts: in a
   measured run a pod saw 14 of 30 users. Adding the pods' counts is wrong too, because a user who reaches two pods is
   counted twice, so the pods exchange sets of user ids and the answer is the size of the union. A test with one user on
@@ -106,19 +108,23 @@ The service is load-tested with Locust, and the harness is as much of the work a
 
 - A step-load shape with think time, run first from a laptop and then from inside the cluster on a node pool of its
   own, so the generator's CPU never competes with the pods being measured.
-- `scripts/validate_results.py` rejects a result set that merges two runs, has time gaps, mixes transport errors into
-  load shedding, or came from a generator that was itself the limit. CI runs it on the committed data.
+- `scripts/validate_results.py` rejects a result set that merges two runs, has time gaps or runs that overlap, or has a
+  share of failures that are not HTTP responses mixed in with load shedding. It flags, but does not reject, a point where
+  the offered load rather than the service may have set the limit. CI runs it on the first benchmark's committed data.
 
 What it found, with the evidence and the criteria in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md):
 
-- **My first benchmark overstated capacity.** From a laptop one pod looked good to 330 users. With the load generated
-  in the cluster, one pod meets the service level (at most 1% failures and 4 s average latency) to about 200. The
-  laptop's path had limited everything above one pod, so those results were only lower bounds.
+- **My first benchmark overstated one pod's capacity.** From a laptop, one pod held the service level (at most 1%
+  failures and 4 s average latency) at 141 req/s. With the load generated in the cluster it held it at 86 req/s, with
+  200 users, and peaked at 108 req/s with failures. User counts are not comparable between the two, because a laptop's
+  delay slows each user down; throughput is. The runs also differ in code, client library and step length, so the gap is
+  not put down to one cause. The laptop's path had limited everything above one pod, so those rows were only lower bounds.
 - **At four and eight pods, pods restarted under overload,** and the validator rejected those runs. The cause is not
-  confirmed: memory stayed under 70% of the limit and CPU sat at the limit, so the leading hypothesis is that a
-  saturated pod could not answer its liveness probe.
-- **About 40% to 65% of a pod's CPU went on detector work its neighbours also do,** because each pod keeps its own
-  cache, and requests were spread unevenly across pods.
+  confirmed: memory stayed under 70% of the limit at every sample, taken every two minutes, and CPU sat at the limit, so
+  the leading hypothesis is that a saturated pod could not answer its liveness probe.
+- **Each pod ran the detector on about as many images whether it was alone or one of four,** which at the measured
+  352 ms per image is roughly 40% to 65% of its CPU. That fits per-pod caches repeating each other's work, but I did not
+  isolate it. Requests were also spread unevenly across pods.
 - **ONNX Runtime and OpenVINO were not faster than PyTorch** on the serving hardware, and the static exports changed
   the answer on one frame in seven.
 - **Not established:** the real capacity of two, four and eight pods. Those runs started above the service level.
@@ -136,11 +142,13 @@ make demo
 Open <http://localhost:8000> for the web client and <http://localhost:8000/docs> for Swagger. The demo uses a stand-in
 detector, not YOLO, that counts the cars in synthetic pictures, so the counts match the picture but are not real
 detections; the request path, caching, admission control, error handling and operations data are the real ones, and the
-page says so in a banner. `make test` runs the 63 tests and `make load`
+page says so in a banner. `make test` runs the test suite and `make load`
 runs a 60 s Locust test against the demo.
 
-To run the real model, point `SMARTPARK_MODEL_PATH` at a YOLO weights file. Deploying to GKE takes about 20 minutes with
-the numbered scripts; see [docs/RUNBOOK.md](docs/RUNBOOK.md).
+To run the real model you need the weights and camera images, which are not in this repository: install
+`requirements.txt` and the CPU build of PyTorch, then set `SMARTPARK_MODEL_PATH`, `SMARTPARK_IMAGES_DIR` and
+`SMARTPARK_CAMERA_MODE=local` (steps in [docs/RUNBOOK.md](docs/RUNBOOK.md#run-locally)). Deploying to GKE takes about 20
+minutes with the numbered scripts, also in the runbook.
 
 ## API
 
@@ -154,8 +162,12 @@ the numbered scripts; see [docs/RUNBOOK.md](docs/RUNBOOK.md).
 | `GET /api/ops/requests`, `/stats`, `/dashboard` | Request log, per-pod internals, operations dashboard |
 | `GET /healthz`, `/readyz` | Liveness (shallow) and readiness (a real forward pass) |
 
-Errors keep one shape, `{status, msg, request_id}`, with a code for each failure: 404 unknown car park, 422 bad
-parameters, 502 a camera or frame failed, 503 overloaded, 504 past the 60 s deadline, 499 client went away.
+Every error from an API call has `status`, `msg` and `request_id`, which is also sent as the `x-request-id` header; some
+add the fields of the call, such as `carpark_id`, and a validation error adds `errors`. The codes are 404 for an unknown
+car park or path, 422 for bad parameters, 502 when a camera or frame failed, 503 when overloaded (with `Retry-After`) and
+504 past the 60 s deadline. A client that disconnects is logged as 499, but nothing is sent. The health probes answer
+with a small `status` body of their own, and on the Cloud Run demo `/healthz` is intercepted by Google's front end and
+answers 404; `/readyz` works.
 
 ## Tech stack
 
@@ -167,7 +179,7 @@ parameters, 502 a camera or frame failed, 503 overloaded, 504 past the 60 s dead
 | Container | Multi-stage Docker image, non-root, no weights baked in |
 | Platform | Google Kubernetes Engine, HPA, PodDisruptionBudget, Cloud Storage, Artifact Registry, Cloud Build |
 | Load testing | Locust step-load shape, a result validator, matplotlib plots |
-| Quality | pytest (63 tests, including Kubernetes manifest invariants, a client/API contract and the API reference), ruff, GitHub Actions |
+| Quality | pytest (including Kubernetes manifest invariants, a client/API contract, the API reference and the error shapes), ruff, GitHub Actions |
 
 ## Status and limitations
 
@@ -183,7 +195,9 @@ parameters, 502 a camera or frame failed, 503 overloaded, 504 past the 60 s dead
   an L4 load balancer.
 - The frame cache behind `/api/annotate-carpark` was added after the laptop benchmark, so that run does not include it.
 
-The camera frames shown are from the PKLot dataset (Almeida et al., 2015).
+The camera frames shown are from the PKLot dataset (Almeida et al., 2015). The training notebook I was given builds the
+model from PKLot, and I have not checked whether the frames shown were in its training split, so the detections pictured
+are not evidence of how it generalises.
 
 ## Contact
 

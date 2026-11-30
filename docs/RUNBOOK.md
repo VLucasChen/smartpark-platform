@@ -46,7 +46,7 @@ Docker is **not** required — images are built by Cloud Build. Everything else 
 **The test suite needs neither the model nor a cloud account** — it runs against a fake detector:
 
 ```bash
-pip install -r requirements-dev.txt && pytest      # 28 tests, ~2 s
+pip install -r requirements-dev.txt && pytest      # runs on the fake detector, a few seconds
 ```
 
 ## Repository layout
@@ -110,7 +110,7 @@ pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision
 pip install -r requirements-dev.txt
 cp .env.example .env                # points at ../model/model.pt and ../images
 uvicorn app.main:app --port 8000    # http://localhost:8000/docs
-pytest                              # uses the fake detector, ~2 s
+pytest                              # uses the fake detector, a few seconds
 ```
 
 **What is not in this archive, and why.** Two inputs are deliberately absent: the pre-trained
