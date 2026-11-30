@@ -99,6 +99,18 @@ four above 240 users; duplicated per-pod caches are a candidate cause that was n
 | Locust appends to an existing history CSV | Two runs merged into one file produced negative rates; each point now starts from empty files, and a validator checks it |
 | Viewing a car park took a new photo while its count was still cached | Found when the web client put both on one screen: the ranking said 57 free, the image said 15, and the new count overwrote the old. The frame behind each count is now cached with it for the same 60 s, annotation draws on that frame, and a new count retires the old annotation. Added after the benchmark |
 
+## Where the design is weak
+
+Each row names a weakness, the evidence for it, and what it would take to fix. None of these is fixed.
+
+| Weakness | Evidence | Fix, and its cost |
+|---|---|---|
+| Caches are per pod, so every pod runs the detector on the same car parks | About 130 to 225 images per pod per 120 s step whether it ran alone or as one of four; at 352 ms per image that is roughly 40% to 65% of a pod's CPU ([EXPERIMENTS.md](EXPERIMENTS.md), section 2). Not isolated by removing the duplication | A cache shared across pods, either a store such as Redis (a service to run and pay for) or pods asking each other over the headless Service they already use (more code, more failure modes) |
+| A saturated pod can be restarted | At four and eight pods under overload, pod uptimes reset and clients saw 502s and refused connections. Memory stayed under 70% of its limit and CPU sat at the limit, so the leading hypothesis is a liveness probe (3 s timeout, three failures) starved by a saturated event loop. The cluster's events were lost, so this is not confirmed | A more tolerant liveness probe, or cheaper rejection of overload. Neither has been tried, so it is not known to help |
+| The layer-4 load balancer balances connections, not requests | Per-pod request counts differed by a factor of two at four pods (9515 against 4670 requests in one step) | A layer-7 balancer. The Ingress manifest is in `k8s/`, but its backend never became healthy |
+| One cluster in one zone | By construction | A regional cluster, at a higher price |
+| The cameras are simulated and local to each pod | By construction: a pod reads its own frames, so the network path to a real camera, and its failure modes beyond the 502, are not exercised | Real camera endpoints |
+
 ## Next
 
 The in-cluster benchmark ([EXPERIMENTS.md](EXPERIMENTS.md)) found two things worth testing next, and tried

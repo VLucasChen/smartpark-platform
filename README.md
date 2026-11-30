@@ -37,7 +37,7 @@ answering hundreds of users at once depends on caching, load shedding, autoscali
 ## Architecture
 
 <p align="center">
-  <img src="docs/images/architecture.svg" width="100%" alt="Clients reach an L4 load balancer on GKE. Each pod runs FastAPI with three caches, admission control and a YOLO worker thread. An autoscaler scales the pods on CPU, a headless Service lets pods merge active users, and an init container pulls the model and images from Cloud Storage.">
+  <img src="docs/images/architecture.svg" width="100%" alt="Clients reach an L4 load balancer on GKE. Each pod runs FastAPI with four caches, admission control and a YOLO worker thread. An autoscaler scales the pods on CPU, a headless Service lets pods merge active users, and an init container pulls the model and images from Cloud Storage.">
 </p>
 
 1. A request reaches a pod through the load balancer. The pod samples `2n` car parks and looks each one up in the

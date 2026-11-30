@@ -202,8 +202,10 @@ Interactive mode: `locust -f locust/locustfile.py --host http://<LB-IP>` then op
   than the same images one at a time (5341 ms vs 7152 ms for 6). The chunking is not optional:
   one forward pass over all 20 images of an `n=10` request exceeded the 1.5 GiB limit and the
   kernel OOM-killed the pod.
-* **Three caches.** Per-car-park detection (60 s TTL), per-(uuid, n) response (5 s), annotated
-  image (60 s). Plus *single-flight*: concurrent misses for the same car park share one inference.
+* **Four caches.** Per-car-park detection count (60 s TTL), per-(uuid, n) response (5 s), the
+  camera frame behind each count (60 s), and the annotated image (60 s). Plus *single-flight*:
+  concurrent misses for the same car park share one inference. The frame cache keeps the picture
+  and the ranking describing the same moment.
   The 60 s came from measurement: at 10 s the hit rate is 47 % and the pod serves 3.65 req/s;
   at 60 s it is 93.7 % and 11.81 req/s.
 * **Load shedding.** Above `SMARTPARK_INFERENCE_QUEUE_LIMIT` in-flight batches the pod answers

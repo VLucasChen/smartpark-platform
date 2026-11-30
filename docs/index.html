@@ -116,7 +116,7 @@
       <h2>Architecture</h2>
       <p class="sub">Each pod is one vCPU with requests equal to limits, three to a node. The autoscaler adds pods on CPU, and pods
         find each other through a headless Service to count active users without double counting.</p>
-      <div class="diagram"><img src="images/architecture.svg" alt="Clients reach an L4 load balancer on GKE. Each pod runs FastAPI with three caches, admission control and a YOLO worker thread. An autoscaler scales the pods on CPU, a headless Service lets pods merge active users, and an init container pulls the model and images from Cloud Storage."></div>
+      <div class="diagram"><img src="images/architecture.svg" alt="Clients reach an L4 load balancer on GKE. Each pod runs FastAPI with four caches, admission control and a YOLO worker thread. An autoscaler scales the pods on CPU, a headless Service lets pods merge active users, and an init container pulls the model and images from Cloud Storage."></div>
     </section>
 
     <section class="wrap">
