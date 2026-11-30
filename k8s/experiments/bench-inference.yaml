@@ -1,0 +1,60 @@
+# The inference-backend comparison (scripts/bench_inference.py), run on a service node with the
+# same CPU quota as a service pod, so its milliseconds are the ones the service would see.
+# Rendered by scripts/07_incluster.sh: ${IMAGE} is the service image (it already has torch and
+# ultralytics), ${ASSETS_BASE_URL} the assets bucket.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bench-inference
+  labels: {app: bench-inference}
+spec:
+  restartPolicy: Never
+  nodeSelector: {cloud.google.com/gke-nodepool: default-pool}
+  volumes:
+    - name: work
+      emptyDir: {}
+    - name: script
+      configMap: {name: bench-inference}
+  initContainers:
+    - name: fetch
+      image: curlimages/curl:8.11.1
+      command: ["/bin/sh", "-ec"]
+      args:
+        - |
+          cd /work
+          curl -fsSL --retry 5 -o model.pt "${ASSETS_BASE_URL}/model/model.pt"
+          curl -fsSL --retry 5 -o model-448.onnx "${ASSETS_BASE_URL}/experiments/model-448.onnx"
+          curl -fsSL --retry 5 -o model-448-static.onnx "${ASSETS_BASE_URL}/experiments/model-448-static.onnx"
+          curl -fsSL --retry 5 "${ASSETS_BASE_URL}/experiments/model_openvino_model.tar.gz" | tar -xz
+          curl -fsSL --retry 5 "${ASSETS_BASE_URL}/images.tar.gz" | tar -xz
+          ls -la /work
+      volumeMounts:
+        - {name: work, mountPath: /work}
+      resources:
+        requests: {cpu: 500m, memory: 256Mi}
+        limits:   {cpu: 500m, memory: 256Mi}
+  containers:
+    - name: bench
+      image: ${IMAGE}
+      command: ["/bin/sh", "-ec"]
+      args:
+        - |
+          pip install --quiet --no-cache-dir --target /work/py onnxruntime==1.23.2 openvino==2026.4.1
+          export PYTHONPATH=/work/py
+          python /script/bench_inference.py \
+            --model pytorch=/work/model.pt \
+            --model onnx-dynamic=/work/model-448.onnx \
+            --model onnx-static=/work/model-448-static.onnx \
+            --model openvino=/work/model_openvino_model \
+            --images /work/images --n 120 --imgsz 448 --conf 0.40 --threads 1 --out /work/result.json
+          touch /work/done; sleep 3600
+      env:
+        - {name: HOME, value: /work}
+        - {name: YOLO_CONFIG_DIR, value: /work/yolo}
+        - {name: OPENVINO_TELEMETRY_OPTOUT, value: "1"}
+      volumeMounts:
+        - {name: work, mountPath: /work}
+        - {name: script, mountPath: /script}
+      resources:
+        requests: {cpu: "1", memory: 3Gi}
+        limits:   {cpu: "1", memory: 3Gi}

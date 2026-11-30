@@ -1,0 +1,48 @@
+# In-cluster load generation for the capacity experiment (scripts/07_incluster.sh).
+#
+# The first benchmark drove load from one laptop to Sydney, and a probe with almost no think
+# time showed that path, not the service, set the ceiling at two, four and eight pods. Here the
+# generator runs inside the cluster, on its own node pool ("loadgen", tainted so no service pod
+# lands there), so its CPU never competes with the pods it measures. Workers are Guaranteed QoS
+# with one CPU each, so a saturated worker shows up as 1000m in `kubectl top`, not as a slowdown.
+apiVersion: v1
+kind: Service
+metadata:
+  name: locust-master
+spec:
+  selector: {app: locust-master}
+  ports:
+    - {name: comm, port: 5557, targetPort: 5557}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: locust-worker
+  labels: {app: locust-worker}
+spec:
+  replicas: 5
+  selector:
+    matchLabels: {app: locust-worker}
+  template:
+    metadata:
+      labels: {app: locust-worker}
+    spec:
+      nodeSelector: {cloud.google.com/gke-nodepool: loadgen}
+      tolerations:
+        - {key: dedicated, operator: Equal, value: loadgen, effect: NoSchedule}
+      volumes:
+        - name: locustfile
+          configMap: {name: locustfile}
+      containers:
+        - name: worker
+          image: locustio/locust:2.42.6
+          args: ["-f", "/locust/locustfile.py", "--worker", "--master-host", "locust-master"]
+          env:
+            - {name: LOCUST_FAST, value: "1"}
+            - {name: THINK_MIN, value: "1"}
+            - {name: THINK_MAX, value: "3"}
+          volumeMounts:
+            - {name: locustfile, mountPath: /locust}
+          resources:
+            requests: {cpu: "1", memory: 1Gi}
+            limits:   {cpu: "1", memory: 1Gi}

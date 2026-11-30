@@ -16,7 +16,7 @@ import os
 import re
 import sys
 
-RESULTS = os.path.join(os.path.dirname(__file__), "..", "results")
+RESULTS = os.getenv("RESULTS_DIR", os.path.join(os.path.dirname(__file__), "..", "results"))
 STEP_SECONDS = float(os.getenv("STEP_SECONDS", "40"))
 THINK_MEAN = (float(os.getenv("THINK_MIN", "1")) + float(os.getenv("THINK_MAX", "3"))) / 2
 

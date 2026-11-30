@@ -12,8 +12,9 @@ Headless benchmark:  see scripts/benchmark.sh (uses the step-load shape below).
 import os
 import random
 import uuid
+from urllib.parse import urlencode
 
-from locust import HttpUser, LoadTestShape, between, task
+from locust import FastHttpUser, HttpUser, LoadTestShape, between, task
 
 FAILURE_ON_503 = os.getenv("LOCUST_503_IS_FAILURE", "1") == "1"
 
@@ -26,7 +27,13 @@ THINK_MIN = float(os.getenv("THINK_MIN", "1"))
 THINK_MAX = float(os.getenv("THINK_MAX", "3"))
 
 
-class ParkingUser(HttpUser):
+# LOCUST_FAST=1 uses Locust's geventhttpclient-based user, several times cheaper per request than
+# the requests-based one. Generating thousands of users inside the cluster needs it, or the load
+# generator becomes the limit it is meant to measure. The task mix is identical either way.
+_Base = FastHttpUser if os.getenv("LOCUST_FAST", "0") == "1" else HttpUser
+
+
+class ParkingUser(_Base):
     wait_time = between(THINK_MIN, THINK_MAX)
 
     def on_start(self):
@@ -41,7 +48,9 @@ class ParkingUser(HttpUser):
         # requests survived a full 1/2/4/8 benchmark undetected. A load model that cannot
         # reach the boundary cannot validate behaviour at the boundary.
         n = random.choice([1, 2, 3, 3, 3, 4, 5, 10])
-        with self.client.get("/api/find-carparks", params={"uuid": self.uuid, "n": n},
+        # The query string is built here rather than passed as params, which only the
+        # requests-based client accepts.
+        with self.client.get("/api/find-carparks?" + urlencode({"uuid": self.uuid, "n": n}),
                              name="/api/find-carparks", catch_response=True) as r:
             if r.status_code == 200:
                 body = r.json()
@@ -59,7 +68,7 @@ class ParkingUser(HttpUser):
         if not self.known_ids:
             return
         cid = random.choice(self.known_ids)
-        with self.client.get("/api/annotate-carpark", params={"carpark_id": cid},
+        with self.client.get("/api/annotate-carpark?" + urlencode({"carpark_id": cid}),
                              name="/api/annotate-carpark", catch_response=True) as r:
             if r.status_code == 200 and r.json().get("image_base64") or r.status_code == 503 and not FAILURE_ON_503:
                 r.success()
@@ -80,11 +89,15 @@ if os.getenv("LOCUST_SHAPE", "") == "step":
         step_seconds = int(os.getenv("STEP_SECONDS", "60"))
         max_users = int(os.getenv("MAX_USERS", "120"))
         spawn_rate = float(os.getenv("SPAWN_RATE", "10"))
+        # START_USERS lets a large configuration begin near where it gets interesting instead of
+        # spending its first steps far below capacity. The default reproduces the original shape.
+        start_users = int(os.getenv("START_USERS", str(step_users)))
+        # One extra step is held at max_users, as before.
+        steps = (max_users - start_users) // step_users + 2
 
         def tick(self):
             run_time = self.get_run_time()
-            step = int(run_time // self.step_seconds) + 1
-            users = min(step * self.step_users, self.max_users)
-            if run_time > self.step_seconds * (self.max_users // self.step_users + 1):
+            if run_time > self.step_seconds * self.steps:
                 return None
-            return users, self.spawn_rate
+            step = int(run_time // self.step_seconds)
+            return min(self.start_users + step * self.step_users, self.max_users), self.spawn_rate

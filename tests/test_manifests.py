@@ -82,3 +82,39 @@ def test_peer_discovery_names_a_headless_service_that_exists(objects):
     peers = objects[("Service", "smartpark-api-peers")]
     assert peers["spec"]["clusterIP"] == "None"
     assert cm["SMARTPARK_PEER_SERVICE"].split(".")[0] == peers["metadata"]["name"]
+
+
+def _experiment_docs() -> list[dict]:
+    docs = []
+    for path in sorted((K8S / "experiments").glob("*.yaml")):
+        text = path.read_text()
+        for key in ("IMAGE", "ASSETS_BASE_URL", "WORKERS", "PODS", "START", "STEP", "MAX", "STEP_SECONDS"):
+            text = text.replace("${" + key + "}", "1" if key not in ("IMAGE", "ASSETS_BASE_URL") else "x")
+        docs.extend(d for d in yaml.safe_load_all(text) if d)
+    return docs
+
+
+def _pod_spec(doc: dict) -> dict:
+    return doc["spec"]["template"]["spec"] if doc["kind"] == "Deployment" else doc["spec"]
+
+
+def test_the_load_generator_never_shares_a_node_with_the_service():
+    """A generator on a service node would take CPU from the pods it is measuring."""
+    for doc in _experiment_docs():
+        if doc["kind"] not in ("Deployment", "Pod") or not doc["metadata"]["name"].startswith("locust"):
+            continue
+        spec = _pod_spec(doc)
+        assert spec["nodeSelector"] == {"cloud.google.com/gke-nodepool": "loadgen"}, doc["metadata"]["name"]
+        assert {"key": "dedicated", "operator": "Equal", "value": "loadgen", "effect": "NoSchedule"} in spec["tolerations"]
+
+
+def test_experiment_pods_are_pinned_and_guaranteed():
+    for doc in _experiment_docs():
+        if doc["kind"] not in ("Deployment", "Pod"):
+            continue
+        spec = _pod_spec(doc)
+        for c in spec.get("initContainers", []) + spec["containers"]:
+            image = c["image"]
+            assert image == "x" or (":" in image and not image.endswith(":latest")), f"{c['name']}: unpinned {image}"
+            r = c["resources"]
+            assert r["requests"] == r["limits"], f"{doc['metadata']['name']}/{c['name']} is not Guaranteed QoS"

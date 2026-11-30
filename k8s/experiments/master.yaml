@@ -1,0 +1,43 @@
+# One Locust master per configuration, rendered by scripts/07_incluster.sh. It runs the step
+# shape headless, writes the CSVs to /out, marks /out/done, and then waits so the files can be
+# copied out before the pod is deleted.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: locust-master
+  labels: {app: locust-master}
+spec:
+  restartPolicy: Never
+  nodeSelector: {cloud.google.com/gke-nodepool: loadgen}
+  tolerations:
+    - {key: dedicated, operator: Equal, value: loadgen, effect: NoSchedule}
+  volumes:
+    - name: locustfile
+      configMap: {name: locustfile}
+    - name: out
+      emptyDir: {}
+  containers:
+    - name: master
+      image: locustio/locust:2.42.6
+      command: ["/bin/sh", "-c"]
+      args:
+        - >-
+          locust -f /locust/locustfile.py --master --headless --expect-workers ${WORKERS}
+          --host http://smartpark-api --csv /out/pods_${PODS} --csv-full-history --only-summary;
+          touch /out/done; sleep 3600
+      env:
+        - {name: LOCUST_FAST, value: "1"}
+        - {name: LOCUST_SHAPE, value: step}
+        - {name: START_USERS, value: "${START}"}
+        - {name: STEP_USERS, value: "${STEP}"}
+        - {name: MAX_USERS, value: "${MAX}"}
+        - {name: STEP_SECONDS, value: "${STEP_SECONDS}"}
+        - {name: SPAWN_RATE, value: "100"}
+        - {name: THINK_MIN, value: "1"}
+        - {name: THINK_MAX, value: "3"}
+      volumeMounts:
+        - {name: locustfile, mountPath: /locust}
+        - {name: out, mountPath: /out}
+      resources:
+        requests: {cpu: 500m, memory: 512Mi}
+        limits:   {cpu: 500m, memory: 512Mi}

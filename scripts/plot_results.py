@@ -35,6 +35,10 @@ MAX_FAIL = float(os.getenv("MAX_FAIL", "0.01"))            # 1 % failures
 # budget is therefore ~1.7x a cold n=3 request, and cache hits return in milliseconds.
 # Override with MAX_LATENCY_MS.
 MAX_LATENCY_MS = float(os.getenv("MAX_LATENCY_MS", "4000"))
+# The first step of a run starts on cold caches: every car park has to be detected once before
+# the 60 s cache can serve it, so that step measures warm-up, not the load level. With
+# DROP_FIRST_STEP=1 it is left out of the table and the plots.
+DROP_FIRST_STEP = os.getenv("DROP_FIRST_STEP", "0") == "1"
 
 
 def _f(v):
@@ -46,6 +50,7 @@ def _f(v):
 
 
 SKIPPED: list[str] = []
+WARMUP: list[str] = []
 MAX_WINDOW_SECONDS = 600            # a step is 40 s; anything near this is a seam, not a step
 
 
@@ -135,6 +140,9 @@ def load(path):
                       # Goodput counts only successful requests over the same window.
                       "goodput": (reqs - fails) / span,
                       "fail_ratio": fail_ratio, "requests": reqs, "failures": fails})
+    if DROP_FIRST_STEP and steps:
+        WARMUP.append(f"{os.path.basename(path)}: {steps[0]['users']} users")
+        steps = steps[1:]
     return steps
 
 
@@ -182,6 +190,10 @@ def main():
         if SKIPPED:
             fh.write("\nWindows dropped as not part of one contiguous run:\n")
             for line in SKIPPED:
+                fh.write(f"- {line}\n")
+        if WARMUP:
+            fh.write("\nFirst step of each run left out, because it starts on cold caches:\n")
+            for line in WARMUP:
                 fh.write(f"- {line}\n")
     with open(os.path.join(RESULTS, "results_table.md")) as fh:
         print(fh.read())
