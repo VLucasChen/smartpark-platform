@@ -25,8 +25,8 @@
 
   <div id="demo-banner" class="banner" hidden>
     <div class="wrap">
-      <strong>Demo mode.</strong> A stand-in detector is running on synthetic images, so the occupancy numbers are made up.
-      Caching, admission control, error handling and the operations data are the real ones.
+      <strong>Demo mode.</strong> A stand-in detector, not YOLO, counts the cars in synthetic pictures, so the counts match
+      the picture but are not real detections. Caching, admission control, error handling and the operations data are the real ones.
     </div>
   </div>
 
@@ -79,8 +79,8 @@
           <div class="controls" role="group" aria-label="Sort and filter">
             <div class="sorts" role="radiogroup" aria-label="Sort by">
               <span class="meta">Sort</span>
-              <button type="button" class="pill on" data-sort="free" role="radio" aria-checked="true">Most free</button>
-              <button type="button" class="pill" data-sort="share" role="radio" aria-checked="false">Emptiest</button>
+              <button type="button" class="pill on" data-sort="free" role="radio" aria-checked="true">Most spaces</button>
+              <button type="button" class="pill" data-sort="share" role="radio" aria-checked="false">Highest % free</button>
               <button type="button" class="pill" data-sort="name" role="radio" aria-checked="false">Name</button>
             </div>
             <div class="filter">

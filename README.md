@@ -132,8 +132,9 @@ make demo
 ```
 
 Open <http://localhost:8000> for the web client and <http://localhost:8000/docs> for Swagger. The demo uses a stand-in
-detector on synthetic images, so the counts are made up; the request path, caching, admission control, error handling
-and operations data are the real ones, and the page says so in a banner. `make test` runs the 63 tests and `make load`
+detector, not YOLO, that counts the cars in synthetic pictures, so the counts match the picture but are not real
+detections; the request path, caching, admission control, error handling and operations data are the real ones, and the
+page says so in a banner. `make test` runs the 63 tests and `make load`
 runs a 60 s Locust test against the demo.
 
 To run the real model, point `SMARTPARK_MODEL_PATH` at a YOLO weights file. Deploying to GKE takes about 20 minutes with

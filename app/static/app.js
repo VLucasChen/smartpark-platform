@@ -176,7 +176,7 @@ function renderList() {
     },
       el("div", { class: "result-top" }, el("h3", {}, r.name), el("span", { class: "rank" }, `#${i + 1}`)),
       el("div", { class: "free-row" },
-        el("div", { class: "free-count" }, String(r.available_spaces), " ", el("small", {}, `free of ${total}`)),
+        el("div", { class: "free-count" }, String(r.available_spaces), " ", el("small", {}, `free of ${total} · ${pct(share)}`)),
         el("span", { class: "tag" }, lv.label)),
       el("div", { class: "bar", role: "img", "aria-label": `${pct(share)} free` },
         el("span", { style: `width:${(share * 100).toFixed(1)}%` })),

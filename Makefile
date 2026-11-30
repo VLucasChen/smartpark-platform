@@ -25,11 +25,13 @@ test: install
 lint: install
 	$(BIN)/ruff check .
 
-demo_data/images:
-	$(PYTHON) scripts/make_demo_images.py demo_data/images
+# Regenerated whenever the drawing code changes, so the pictures always match what the stand-in detector reads.
+demo_data/images/.generated: scripts/make_demo_images.py app/services/demo_lot.py $(VENV)/.installed
+	$(BIN)/python scripts/make_demo_images.py demo_data/images
+	touch $@
 
-demo: install demo_data/images
-	@echo "Web client: http://localhost:8000   (counts are made up: stand-in detector)"
+demo: install demo_data/images/.generated
+	@echo "Web client: http://localhost:8000   (stand-in detector on synthetic pictures, not YOLO)"
 	@echo "Swagger:    http://localhost:8000/docs"
 	SMARTPARK_DETECTOR_BACKEND=fake SMARTPARK_CAMERA_MODE=local \
 	SMARTPARK_IMAGES_DIR=demo_data/images $(BIN)/uvicorn app.main:app --port 8000

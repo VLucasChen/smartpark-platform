@@ -42,7 +42,7 @@ made from, not the live car park, and it can be up to 60 seconds old.
 park, `422` invalid parameters, `502` a camera or frame failed, `503` overloaded (with `Retry-After`), `504` past
 the 60 second deadline. The `request_id` is also sent as the `x-request-id` header and written to the server log.
 
-**Demo mode.** A hosted demo runs a stand-in detector on synthetic images, so its counts are made up. The
+**Demo mode.** A hosted demo runs a stand-in detector, not YOLO, that counts the cars in synthetic pictures, so its counts match the picture but are not real detections. The
 `/api/ops/stats` response says which detector is running.
 """
 

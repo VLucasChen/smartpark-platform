@@ -34,7 +34,9 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
-from PIL import Image
+from PIL import Image, ImageDraw
+
+from app.services import demo_lot
 
 log = logging.getLogger("smartpark.detector")
 
@@ -220,7 +222,11 @@ class YoloDetector(BaseDetector):
 
 
 class FakeDetector(BaseDetector):
-    """Deterministic-ish stand-in used by tests and local dev (no weights needed)."""
+    """Stand-in used by demo mode, local development and the tests (no weights needed).
+
+    It is not a model. On a demo lot picture (see demo_lot.py) it counts the cars that were drawn and
+    boxes the bays the way the real detector does, so the counts, the picture and the boxes agree. On any
+    other image it returns made-up counts, fixed per frame."""
 
     backend = "fake"
     class_names = {0: "empty", 1: "occupied"}
@@ -247,17 +253,39 @@ class FakeDetector(BaseDetector):
             self._in_flight -= 1
         out = []
         for img in images:
-            b64 = None
-            if annotate:
-                buf = io.BytesIO()
-                img.convert("RGB").save(buf, format="JPEG", quality=self.jpeg_quality)
-                b64 = base64.b64encode(buf.getvalue()).decode("ascii")
             # Seeded by the pixels: like the real model, the same frame always gives the same
-            # count, so a cached count and the annotated image of its frame agree.
+            # result, so a cached count and the annotated image of its frame agree.
             rng = random.Random(hashlib.blake2b(img.tobytes(), digest_size=8).digest())
-            out.append(DetectionResult(rng.randint(0, 60), rng.randint(0, 60),
-                                       round(rng.uniform(0.8, 0.95), 3), self.delay * 1000, b64))
+            lot = demo_lot.read(img)
+            if lot is not None:
+                taken = sum(1 for _, occupied in lot if occupied)
+                free, occupied_n = len(lot) - taken, taken
+                confidence = round(rng.uniform(0.85, 0.95), 3)
+                frame = self._draw(img, lot, rng) if annotate else None
+            else:
+                free, occupied_n = rng.randint(0, 60), rng.randint(0, 60)
+                confidence = round(rng.uniform(0.8, 0.95), 3)
+                frame = img if annotate else None
+            b64 = None
+            if frame is not None:
+                buf = io.BytesIO()
+                frame.convert("RGB").save(buf, format="JPEG", quality=self.jpeg_quality)
+                b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+            out.append(DetectionResult(free, occupied_n, confidence, self.delay * 1000, b64))
         return out
+
+    @staticmethod
+    def _draw(img: Image.Image, lot, rng: random.Random) -> Image.Image:
+        """Box every bay, blue if empty and cyan if occupied, with a label, like the real detector's output."""
+        frame = img.convert("RGB")
+        d = ImageDraw.Draw(frame)
+        for (x0, y0, x1, y1), occupied in lot:
+            colour = (0, 200, 220) if occupied else (30, 60, 255)
+            d.rectangle([x0 - 4, y0 - 4, x1 + 4, y1 + 4], outline=colour, width=2)
+            label = f"{'occupied' if occupied else 'empty'} {rng.uniform(0.85, 0.95):.2f}"
+            d.rectangle([x0 - 4, y0 - 15, x0 - 4 + 7 * len(label), y0 - 4], fill=colour)
+            d.text((x0 - 2, y0 - 14), label, fill=(0, 0, 0) if occupied else (255, 255, 255))
+        return frame
 
     def stats(self) -> dict:
         return {"backend": self.backend, "in_flight": self._in_flight,
