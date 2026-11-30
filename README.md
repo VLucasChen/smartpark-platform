@@ -10,7 +10,7 @@
   <a href="#run-it-in-two-minutes"><b>Run it</b></a> ·
   <a href="https://vlucaschen.github.io/smartpark-platform/"><b>Project page</b></a> ·
   <a href="docs/ARCHITECTURE.md"><b>Architecture</b></a> ·
-  <a href="#benchmark"><b>Benchmark</b></a> ·
+  <a href="#load-testing"><b>Load testing</b></a> ·
   <a href="docs/DECISIONS.md"><b>Decisions</b></a>
 </p>
 
@@ -98,60 +98,28 @@ ran at 3 threads while every setting said 1. Re-asserting it took inference from
 defect had produced a convincing but false "99 car parks collapse the service" result, which was withdrawn after
 re-measuring.
 
-## Benchmark
+## Load testing
 
-### First benchmark: load from a laptop
+The service is load-tested with Locust, and the harness is as much of the work as any number it produced:
 
-Step load of 30 users every 40 s up to 360, think time 1 to 3 s, on `e2-standard-4` nodes with 1 vCPU and 1.5 GiB per
-pod. The service level is at most 1% failures and at most 4 s average latency. Every figure in a row comes from the same
-load step.
+- A step-load shape with think time, run first from a laptop and then from inside the cluster on a node pool of its
+  own, so the generator's CPU never competes with the pods being measured.
+- `scripts/validate_results.py` rejects a result set that merges two runs, has time gaps, mixes transport errors into
+  load shedding, or came from a generator that was itself the limit. CI runs it on the committed data.
 
-| Pods | Highest step meeting the SLO | Avg latency there | Goodput there | Peak goodput |
-|---|---|---|---|---|
-| 1 | 330 users | 456 ms | 141.04 req/s | 141.04 @ 330 |
-| 2 | 360 users | 199 ms | 164.28 req/s | 164.28 @ 360 |
-| 4 | 360 users | 505 ms | 140.13 req/s | 153.42 @ 330 |
-| 8 | 360 users | 1398 ms | 105.98 req/s | 133.42 @ 330 |
+What it found, with the evidence and the criteria in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md):
 
-<p align="center"><img src="results/plot_latency_grid.png" width="85%" alt="Average latency by replica count and load step"></p>
-
-**Only the one-pod row was a capacity.** It met the SLO at 330 users and broke at 360 (3850 ms, 1.4% failures). The other
-rows passed the top step, so they were lower bounds. A probe with the think time cut to 0.1 s peaked at 152 to 171 req/s at
-every replica count, so the limit there was the load generator's path (one laptop to Sydney), not the service. The second
-benchmark below was run to remove that limit, and it changes the one-pod row.
-
-### Second benchmark: load generated inside the cluster
-
-Locust ran on its own node pool in the same cluster, with 120 s steps (twice the cache TTL), cold caches for each
-configuration and the first step dropped. The busiest load worker used at most 16% of its CPU, so the generator was not
-the limit.
-
-| Pods | Highest step meeting the SLO | Peak goodput, with failures | Result validator |
-|---|---|---|---|
-| 1 | 200 users (326 ms, 0.3% failed) | 108.5 req/s | passed |
-| 2 | none; the first step run, 400 users, had 3.2% failures | 138.7 req/s | passed |
-| 4 | none; the first step run, 800 users, had 8.2% failures | 215.1 req/s | **failed** |
-| 8 | none; the first step run, 1600 users, had 11.1% failures | 392.5 req/s | **failed** |
-
-- **One pod meets the service level to about 200 users, not 330.** The two runs differ in more than the load path (the
-  code, the client library and the step length), so the gap is not put down to one cause.
-- **The two, four and eight pod rows are empty because I started them too high,** using the laptop numbers. They show
-  that capacity at the service level is below 400, 800 and 1600 users, about 200 users per pod or fewer.
-- **At four and eight pods the pods restarted under overload,** and those two runs fail the validator, so they are not
-  capacities. The cause is not confirmed: the cluster's event log went with the cluster. Memory stayed under 70% of the
-  limit and CPU sat at the limit, so the leading hypothesis is that a saturated pod could not answer its liveness probe.
-- **Eight pods were not slower than four** with the load generated in the cluster; peak goodput rose 108, 139, 215, 393 req/s.
-  The first benchmark's result is best explained by its load path.
-- **About 40% to 65% of a pod's CPU went on detector work its neighbours also do,** even at a 85% to 95% cache hit rate, and
-  requests were spread unevenly across pods (the busiest took about twice the quietest at four pods).
-- **ONNX Runtime and OpenVINO were not faster than PyTorch** on the serving hardware (347 and 395 against 351 ms per image);
-  the static exports were slower and changed the answer on one frame in seven.
-
-[docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) has the method, the criteria written before the runs, and the cost, which
-overran what I had agreed.
-
-`scripts/validate_results.py` rejects a result set that merges two runs, has time gaps, mixes transport errors into load
-shedding, or came from a load generator that was itself the limit. CI runs it on the committed data.
+- **My first benchmark overstated capacity.** From a laptop one pod looked good to 330 users. With the load generated
+  in the cluster, one pod meets the service level (at most 1% failures and 4 s average latency) to about 200. The
+  laptop's path had limited everything above one pod, so those results were only lower bounds.
+- **At four and eight pods, pods restarted under overload,** and the validator rejected those runs. The cause is not
+  confirmed: memory stayed under 70% of the limit and CPU sat at the limit, so the leading hypothesis is that a
+  saturated pod could not answer its liveness probe.
+- **About 40% to 65% of a pod's CPU went on detector work its neighbours also do,** because each pod keeps its own
+  cache, and requests were spread unevenly across pods.
+- **ONNX Runtime and OpenVINO were not faster than PyTorch** on the serving hardware, and the static exports changed
+  the answer on one frame in seven.
+- **Not established:** the real capacity of two, four and eight pods. Those runs started above the service level.
 
 ## Run it in two minutes
 
@@ -203,14 +171,14 @@ parameters, 502 a camera or frame failed, 503 overloaded, 504 past the 60 s dead
 - **The model was supplied, not trained here.** The YOLO weights and the camera images were provided to me and are not in this repository. The work here is everything around the model. The input size and
   confidence threshold were chosen by agreement across resolutions, without labels, so detection accuracy has not been
   measured against ground truth.
-- **Only the one-pod row is a measured capacity.** The in-cluster runs at two, four and eight pods started above the
-  service level, and the four and eight pod runs had pods restart. Finding their real capacity needs a run that starts
-  lower, and a fix for the restarts has not been tried.
+- **Only one pod's capacity is measured.** The in-cluster runs at two, four and eight pods started above the service
+  level, and the four and eight pod runs had pods restart. Finding their capacity needs a run that starts lower, and a
+  fix for the restarts has not been tried.
 - **Caches and the request log are per pod.** A shared store such as Redis would remove the duplicated work across
   replicas; it was left out to stay within the budget.
 - The cluster ran in one zone, and the layer-7 Ingress included in `k8s/` never became healthy, so the deployment uses
   an L4 load balancer.
-- The frame cache behind `/api/annotate-carpark` was added after the first benchmark, so its figures do not include it.
+- The frame cache behind `/api/annotate-carpark` was added after the laptop benchmark, so that run does not include it.
 
 The camera frames shown are from the PKLot dataset (Almeida et al., 2015).
 

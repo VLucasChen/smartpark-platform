@@ -6,7 +6,7 @@
   <title>SmartPark</title>
   <meta name="description" content="A YOLO car-park occupancy service on Google Kubernetes Engine, built to stay fast under load and measured to prove it.">
   <meta property="og:title" content="SmartPark">
-  <meta property="og:description" content="Which car park has a space, answered from camera images. FastAPI, YOLO and Kubernetes, with measured benchmarks.">
+  <meta property="og:description" content="Which car park has a space, answered from camera images. FastAPI, YOLO and Kubernetes, load-tested and honest about what is not established.">
   <meta property="og:image" content="https://vlucaschen.github.io/smartpark-platform/images/detection.jpg">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f6feb'/%3E%3Cpath d='M11 24V8h6.5a5 5 0 0 1 0 10H11' fill='none' stroke='white' stroke-width='3.2' stroke-linejoin='round'/%3E%3C/svg%3E">
   <style>
@@ -132,25 +132,21 @@
     </section>
 
     <section class="wrap">
-      <h2>Benchmark</h2>
-      <p class="sub">Step load of 30 users every 40 s up to 360, on e2-standard-4 nodes. Service level: at most 1% failures and
-        at most 4 s average latency. Goodput at the highest step that met it.</p>
-      <div class="table-scroll">
-        <table>
-          <thead><tr><th>Pods</th><th class="r">Highest step meeting the SLO</th><th class="r">Avg latency</th><th class="r">Goodput</th><th class="barcell"><span class="sr">Goodput, scaled</span></th></tr></thead>
-          <tbody>
-            <tr><td>1</td><td class="r">330 users</td><td class="r">456 ms</td><td class="r">141.04 req/s</td><td class="barcell"><div class="bar"><span style="width:85.9%"></span></div></td></tr>
-            <tr><td>2</td><td class="r">360 users</td><td class="r">199 ms</td><td class="r">164.28 req/s</td><td class="barcell"><div class="bar"><span style="width:100%"></span></div></td></tr>
-            <tr><td>4</td><td class="r">360 users</td><td class="r">505 ms</td><td class="r">140.13 req/s</td><td class="barcell"><div class="bar"><span style="width:85.3%"></span></div></td></tr>
-            <tr><td>8</td><td class="r">360 users</td><td class="r">1398 ms</td><td class="r">105.98 req/s</td><td class="barcell"><div class="bar"><span style="width:64.5%"></span></div></td></tr>
-          </tbody>
-        </table>
+      <h2>Load testing</h2>
+      <p class="sub">The harness is as much of the work as any number it produced: a step load run from inside the cluster on its
+        own node pool, and a validator that rejects data from merged runs, gaps, or a load generator that was itself the limit.</p>
+      <div class="grid3">
+        <div class="card"><h3>The first benchmark overstated capacity</h3>
+          <p>From a laptop one pod looked good to 330 users. Generated in the cluster, it meets the service level to about 200.</p></div>
+        <div class="card"><h3>Pods restarted under overload</h3>
+          <p>At four and eight pods. The validator rejected those runs. The cause is not confirmed; a starved liveness probe is the leading hypothesis.</p></div>
+        <div class="card"><h3>Half a pod's CPU repeats work</h3>
+          <p>About 40% to 65% went on detection that other pods also do, because each keeps its own cache.</p></div>
       </div>
-      <p class="note"><b>Read it honestly.</b> This is the first benchmark, with load from a laptop. Only the one-pod row was a
-        capacity, and the others were lower bounds. A second run generated the load inside the cluster. It put one pod
-        at about 200 users rather than 330, and eight pods were not slower than four. At four and eight pods the pods
-        restarted under overload, so those runs failed the result validator and are not reported as capacities. The
-        write-up, including a cost overrun, is in <a href="https://github.com/VLucasChen/smartpark-platform/blob/main/docs/EXPERIMENTS.md">docs/EXPERIMENTS.md</a>.</p>
+      <p class="note"><b>Not established:</b> the real capacity of two, four and eight pods, because those runs started above the
+        service level. ONNX Runtime and OpenVINO were not faster than PyTorch on the serving hardware. The method, the criteria
+        written before the runs and a cost overrun are in
+        <a href="https://github.com/VLucasChen/smartpark-platform/blob/main/docs/EXPERIMENTS.md">docs/EXPERIMENTS.md</a>.</p>
     </section>
 
     <section class="wrap">
