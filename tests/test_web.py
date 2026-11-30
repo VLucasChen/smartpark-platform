@@ -66,3 +66,29 @@ def test_errors_carry_what_the_client_shows(client):
 def test_the_client_never_injects_html():
     # Car-park names and error messages are rendered as text nodes, never parsed as markup.
     assert "innerHTML" not in APP_JS and "insertAdjacentHTML" not in APP_JS
+
+
+def test_every_element_the_script_looks_up_exists_in_the_page(client):
+    # A renamed or removed id would throw in the browser and leave a blank section.
+    html = client.get("/").text
+    ids = set(re.findall(r'\$\("([\w-]+)"\)', APP_JS))
+    assert ids, "expected the client to look elements up by id"
+    missing = sorted(i for i in ids if f'id="{i}"' not in html)
+    assert not missing, f"app.js looks up ids that index.html does not have: {missing}"
+
+
+def test_every_link_in_the_page_opens(client):
+    html = client.get("/").text
+    links = {h for h in re.findall(r'href="(/[^"#]*)"', html) if not h.startswith("/static/")}
+    assert {"/reference", "/docs", "/api/ops/dashboard"} <= links
+    for link in sorted(links - {"/"}):
+        assert client.get(link).status_code == 200, f"{link} does not open"
+
+
+def test_the_filter_and_sort_controls_match_what_the_script_reads(client):
+    html = client.get("/").text
+    for sort in re.findall(r'data-sort="(\w+)"', html):
+        assert f'"{sort}"' in APP_JS, f"the page offers sort '{sort}' but the script has no case for it"
+    slider = re.search(r'<input type="range" id="minfree" min="(\d+)" max="(\d+)" step="(\d+)"', html)
+    assert slider, "the free-spaces filter slider is missing"
+    assert tuple(map(int, slider.groups())) == (0, 100, 5)

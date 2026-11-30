@@ -16,9 +16,9 @@
       </a>
       <nav aria-label="Sections">
         <a href="#find">Find</a>
-        <a href="#carparks">Car parks</a>
         <a href="#ops">Operations</a>
-        <a href="/docs">API</a>
+        <a href="/reference">API reference</a>
+        <a href="/docs">Try the API</a>
       </nav>
     </div>
   </header>
@@ -33,9 +33,8 @@
   <main class="wrap">
     <section class="intro">
       <h1>Which car park has a space?</h1>
-      <p>SmartPark samples car-park cameras, counts free and occupied bays with a YOLO detector, and
-        returns the car parks with the most free spaces. Every number on this page comes from the
-        service's own API.</p>
+      <p>SmartPark samples car-park cameras, counts free and occupied bays with a YOLO detector, and returns
+        the car parks with the most free spaces. Every number on this page comes from the service's own API.</p>
     </section>
 
     <section id="find" class="card" aria-labelledby="find-title">
@@ -50,33 +49,50 @@
           <option>6</option><option>8</option><option>10</option>
         </select>
         <button type="submit" class="primary" id="find-btn">Find spaces</button>
+        <span id="find-meta" class="meta grow" aria-live="polite"></span>
       </form>
-      <p id="find-meta" class="meta" aria-live="polite"></p>
-      <ol id="find-results" class="results"></ol>
-    </section>
 
-    <section id="carparks" class="card" aria-labelledby="cp-title">
-      <div class="card-head">
-        <h2 id="cp-title">Car parks</h2>
-        <span class="hint">GET /api/ops/carparks · /api/annotate-carpark</span>
-      </div>
       <div class="split">
-        <div>
+        <div class="mapcol">
+          <div class="mapbox">
+            <svg id="map" viewBox="0 0 400 260" role="group" aria-label="Schematic map of the car parks">
+              <title>Schematic map of the car parks</title>
+            </svg>
+            <ul class="legend" aria-label="Map legend">
+              <li><i class="dot plenty"></i>plenty</li>
+              <li><i class="dot filling"></i>filling</li>
+              <li><i class="dot full"></i>nearly full</li>
+              <li><i class="dot unknown"></i>not scanned yet</li>
+              <li class="note">Schematic layout, not real locations</li>
+            </ul>
+          </div>
           <p id="cp-summary" class="meta"></p>
-          <div class="table-scroll">
-            <table class="cp-table">
-              <thead><tr><th scope="col">Car park</th><th scope="col" class="num">Free</th><th scope="col" class="num">Taken</th><th scope="col">Last seen</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
-              <tbody id="cp-body"></tbody>
-            </table>
-          </div>
+          <figure class="viewer" id="viewer">
+            <div class="viewer-frame" id="viewer-frame">
+              <p class="placeholder">Choose a car park, on the map or in the list, to run the detector on its camera.</p>
+            </div>
+            <figcaption id="viewer-caption" class="meta"></figcaption>
+          </figure>
         </div>
-        <figure class="viewer" id="viewer">
-          <div class="viewer-frame" id="viewer-frame">
-            <p class="placeholder">Choose <b>View</b> on a car park to run the detector on its camera.</p>
+
+        <div class="listcol">
+          <div class="controls" role="group" aria-label="Sort and filter">
+            <div class="sorts" role="radiogroup" aria-label="Sort by">
+              <span class="meta">Sort</span>
+              <button type="button" class="pill on" data-sort="free" role="radio" aria-checked="true">Most free</button>
+              <button type="button" class="pill" data-sort="share" role="radio" aria-checked="false">Emptiest</button>
+              <button type="button" class="pill" data-sort="name" role="radio" aria-checked="false">Name</button>
+            </div>
+            <div class="filter">
+              <label for="minfree">At least <output id="minfree-out" for="minfree">0</output> free</label>
+              <input type="range" id="minfree" min="0" max="100" step="5" value="0">
+            </div>
           </div>
-          <figcaption id="viewer-caption" class="meta"></figcaption>
-        </figure>
+          <p id="list-meta" class="meta" aria-live="polite"></p>
+          <ol id="find-results" class="results"></ol>
+        </div>
       </div>
+      <p class="meta limits">Counts come from a cache and can be up to 60 seconds old. They describe the camera frame, not the live car park.</p>
     </section>
 
     <section id="ops" class="card" aria-labelledby="ops-title">
@@ -90,7 +106,7 @@
         <a href="/api/ops/dashboard">Full dashboard</a>
         <a href="/api/ops/requests?limit=50">Request log (JSON)</a>
         <a href="/api/ops/stats">Pod internals (JSON)</a>
-        <a href="/docs">Swagger</a>
+        <a href="/api/ops/carparks">Car-park status (JSON)</a>
       </div>
     </section>
   </main>
