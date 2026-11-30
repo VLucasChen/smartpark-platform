@@ -85,8 +85,8 @@
       <p class="lead">SmartPark counts free and occupied bays with a YOLO detector and returns the car parks with the most
         free spaces. It is built to stay fast under load, and measured to prove it.</p>
       <div class="cta">
-        <a class="btn primary" href="https://github.com/VLucasChen/smartpark-platform">View the source</a>
-        <a class="btn ghost" href="https://github.com/VLucasChen/smartpark-platform#run-it-in-two-minutes">Run it in two minutes</a>
+        <a class="btn primary" href="https://smartpark-demo-839212554526.australia-southeast1.run.app/">Try the live demo</a>
+        <a class="btn ghost" href="https://github.com/VLucasChen/smartpark-platform">View the source</a>
         <a class="btn ghost" href="https://github.com/VLucasChen/smartpark-platform/blob/main/docs/ARCHITECTURE.md">Architecture</a>
       </div>
     </div>
@@ -175,8 +175,10 @@
 
     <section class="wrap">
       <h2>Run it</h2>
-      <p class="sub">No cloud account, GPU or model weights needed. A stand-in detector runs on synthetic images, and the page
-        says so; everything around it is the real service.</p>
+      <p class="sub">A <a href="https://smartpark-demo-839212554526.australia-southeast1.run.app/">live demo</a> runs on Google
+        Cloud Run and wakes on the first visit after a quiet spell. To run it yourself, no cloud account, GPU or model
+        weights are needed. A stand-in detector runs on synthetic images, and the page says so; everything around it is the
+        real service.</p>
       <pre><code>git clone https://github.com/VLucasChen/smartpark-platform.git
 cd smartpark-platform
 make demo        # then open http://localhost:8000</code></pre>

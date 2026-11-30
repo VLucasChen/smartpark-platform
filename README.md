@@ -6,6 +6,7 @@
 </p>
 
 <p align="center">
+  <a href="https://smartpark-demo-839212554526.australia-southeast1.run.app/"><b>Live demo</b></a> ·
   <a href="#run-it-in-two-minutes"><b>Run it</b></a> ·
   <a href="https://vlucaschen.github.io/smartpark-platform/"><b>Project page</b></a> ·
   <a href="docs/ARCHITECTURE.md"><b>Architecture</b></a> ·
@@ -112,7 +113,9 @@ shedding, or came from a load generator that was itself the limit. CI runs it on
 
 ## Run it in two minutes
 
-No cloud account, GPU or model weights needed:
+A [live demo](https://smartpark-demo-839212554526.australia-southeast1.run.app/) runs on Google Cloud Run, scaled to zero
+when idle, so the first visit after a quiet spell takes a moment to wake it. It uses the stand-in detector described
+below. To run it yourself, no cloud account, GPU or model weights are needed:
 
 ```bash
 make demo
