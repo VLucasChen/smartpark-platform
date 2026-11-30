@@ -232,8 +232,9 @@ Interactive mode: `locust -f locust/locustfile.py --host http://<LB-IP>` then op
   resolves the headless Service `smartpark-api-peers`, which DNS answers with one address per
   ready pod, asks each for the **set of uuids** in its own log (`?scope=local`) and merges them.
   Sets, not counts: adding counts would double count a user who reached two pods. Measured on
-  three replicas with 30 distinct users: the pods held 14, 8 and 8 locally and the platform query
-  returned **30, pods_counted 3**. A peer that does not answer within 1.5 s is reported in
+  three replicas with 30 distinct users: the pods held 14, 8 and 8 locally, which happens to sum
+  to 30 because no user reached two pods in that run, and the platform query returned
+  **30, pods_counted 3**. The overlap case is the test with one user on both of two pods. A peer that does not answer within 1.5 s is reported in
   `pods_unreachable`, which makes the count an explicit floor rather than a silent undercount.
   The caches and dashboard remain per pod; a shared store (Redis / Memorystore) is the production
   answer for those and is out of scope for the $20 budget.

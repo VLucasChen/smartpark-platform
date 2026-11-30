@@ -62,7 +62,7 @@ operations data. The API reference is at `/reference`.
 | Shed above 32 in flight (503) | An unbounded queue turns overload into everyone timing out | Limit 16: 3.0% failures. Limit 32: 0% |
 | `imgsz` 448, confidence 0.40 | Cheapest input size that did not move the count; threshold chosen without labels, by agreement across resolutions | 448: 350 ms and 0.11% drift. 0.40: 0.04% disagreement |
 | Deep `/readyz`, refreshed in the background | A shallow probe keeps a dead model in rotation; awaiting inference in the probe evicts a busy pod | 16 probe timeouts in 99 s, then 0 |
-| Merge uuid **sets** across pods for active users | Counts cannot be added: a user who reached two pods would count twice | Pods saw 14, 8 and 8 users; the platform answer was 30 |
+| Merge uuid **sets** across pods for active users | One pod sees only part of the traffic, and counts cannot be added: a user who reached two pods would count twice | One pod saw 14 of 30 users, the merged answer was 30. With a user on both of two pods the pods answer 1 and 2, the sum is 3 and the merged answer is 2 |
 
 ## Failure modes have their own status codes
 

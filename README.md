@@ -90,8 +90,10 @@ has the full evidence.
 - **Readiness that tests the model without blocking on it.** `/readyz` reports the result of a real forward pass that
   is refreshed in the background. Awaiting inference inside the probe timed out 16 times in 99 s under load and marked
   a healthy, busy pod as down.
-- **Count users across replicas correctly.** Three pods saw 14, 8 and 8 users; the platform answer was 30, the size of
-  the union, not 14 + 8 + 8.
+- **Count users across replicas correctly.** Each pod logs only the requests it served, so one pod undercounts: in a
+  measured run a pod saw 14 of 30 users. Adding the pods' counts is wrong too, because a user who reaches two pods is
+  counted twice, so the pods exchange sets of user ids and the answer is the size of the union. A test with one user on
+  both of two pods has them answer 1 and 2: the sum is 3, the right answer is 2.
 
 A silent bug worth knowing about: ultralytics resets `torch.set_num_threads()` during the first `predict()`, so the pods
 ran at 3 threads while every setting said 1. Re-asserting it took inference from 1019.9 to 471.1 ms per image. The same

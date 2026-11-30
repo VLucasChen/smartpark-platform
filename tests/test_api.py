@@ -334,9 +334,10 @@ def test_a_corrupt_frame_is_a_camera_fault_not_a_server_fault(images_dir):
 def test_ops_api_2_merges_the_request_logs_of_every_replica(images_dir, monkeypatch):
     """The active-users count is for the platform, not for whichever pod answered.
 
-    Two instances each see one user. Counting locally, both answer 1 where the platform saw 2;
-    the sets have to be merged, not the counts added, or a user who reached both is double
-    counted. This drives two real apps over ASGI, with discovery pointed at them.
+    Alice reaches both instances and bob only the second, so the platform has two users. Counted
+    locally the instances answer 1 and 2; adding those gives 3. The sets have to be merged, not
+    the counts added, or a user who reached both is double counted. This drives two real apps over
+    ASGI, with discovery pointed at them.
     """
     from fastapi.testclient import TestClient
     from httpx import ASGITransport, AsyncClient

@@ -157,7 +157,7 @@
           <ul>
             <li>63 tests in CI, including Kubernetes manifest invariants, a contract between the web client and the API, and checks on the API reference</li>
             <li>Graceful drain: an in-flight request survived a restart three times out of three</li>
-            <li>Active users merged across three pods: 14, 8 and 8 seen, 30 reported</li>
+            <li>Active users merged across pods as sets of ids: one pod saw 14 of 30 users, the merge reported 30, and a test with a user on two pods gets 2 where adding would say 3</li>
             <li>A result validator that rejects merged runs and generator-limited data</li>
           </ul>
         </div>
