@@ -49,7 +49,8 @@ runs on a worker thread; on the event loop it would freeze every other request.
 
 `GET /api/annotate-carpark` draws on the frame behind the car park's current count when one is
 cached, so the image and the ranking always describe the same moment. The web client at `/` is
-three static files served by the same process.
+three static files served by the same process: a schematic map, a ranked list with sort and filter, and the
+operations data. The API reference is at `/reference`.
 
 ## Decisions that carry the design
 

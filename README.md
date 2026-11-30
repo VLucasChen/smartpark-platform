@@ -54,14 +54,24 @@ answering hundreds of users at once depends on caching, load shedding, autoscali
 ## Screens
 
 <p align="center">
-  <img src="docs/images/web-light.jpg" width="49%" alt="The web client: the three car parks with most free spaces, the car-park table, an annotated camera frame and the operations tiles">
-  <img src="docs/images/web-dark.jpg" width="49%" alt="The same page in dark mode, returning five car parks">
+  <img src="docs/images/demo.gif" width="85%" alt="Walkthrough: find six car parks, keep those with at least 30 free, sort by the emptiest, then open the camera frame behind a count">
+  <br><sub>Four steps in one session, recorded from the running page: find, filter, sort, and open the frame behind a count.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/images/web-light.jpg" width="49%" alt="The web client in light mode: a schematic map of the car parks, the ranked list, an annotated camera frame and the operations tiles">
+  <img src="docs/images/web-dark.jpg" width="49%" alt="The same page in dark mode with a filter keeping car parks with at least 30 free">
 </p>
 <p align="center"><sub>The web client served by the API, running in Docker with the real model. Every number on the page comes from the API.</sub></p>
 
-The client is three static files with no build step. It finds car parks, shows the annotated frame behind each count,
-and shows the operations data: active users across pods, cache hit rates and requests shed. The API is also documented
-in Swagger at `/docs`.
+The client is three static files with no build step. A schematic map shows every car park as a block, coloured by how
+full it is, and the ranked list sits beside it. Choosing a car park on the map or in the list shows the camera frame
+behind its count. The list sorts by most free, emptiest or name, and a slider keeps only car parks with at least N free;
+the map dims the ones it hides. A shared link such as `/?n=5&min=30&sort=share` restores the view. The map is a
+schematic, laid out in order and labelled as such, because the platform has no coordinates for its car parks.
+
+The API has a reference page at `/reference` with request and response examples, and Swagger UI at `/docs` for trying
+calls.
 
 ## Engineering decisions
 
@@ -123,7 +133,7 @@ make demo
 
 Open <http://localhost:8000> for the web client and <http://localhost:8000/docs> for Swagger. The demo uses a stand-in
 detector on synthetic images, so the counts are made up; the request path, caching, admission control, error handling
-and operations data are the real ones, and the page says so in a banner. `make test` runs the 54 tests and `make load`
+and operations data are the real ones, and the page says so in a banner. `make test` runs the 63 tests and `make load`
 runs a 60 s Locust test against the demo.
 
 To run the real model, point `SMARTPARK_MODEL_PATH` at a YOLO weights file. Deploying to GKE takes about 20 minutes with
@@ -154,7 +164,7 @@ parameters, 502 a camera or frame failed, 503 overloaded, 504 past the 60 s dead
 | Container | Multi-stage Docker image, non-root, no weights baked in |
 | Platform | Google Kubernetes Engine, HPA, PodDisruptionBudget, Cloud Storage, Artifact Registry, Cloud Build |
 | Load testing | Locust step-load shape, a result validator, matplotlib plots |
-| Quality | pytest (54 tests, including Kubernetes manifest invariants and a client/API contract), ruff, GitHub Actions |
+| Quality | pytest (63 tests, including Kubernetes manifest invariants, a client/API contract and the API reference), ruff, GitHub Actions |
 
 ## Status and limitations
 
