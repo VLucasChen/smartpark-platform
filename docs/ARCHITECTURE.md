@@ -78,6 +78,10 @@ operations data. The API reference is at `/reference`.
 
 ## What the benchmark does and does not show
 
+The numbers below are from the first benchmark, with load from a laptop. An in-cluster second run
+([EXPERIMENTS.md](EXPERIMENTS.md)) put one pod's service-level capacity nearer 200 users than 330 and found pods
+restarting at four and eight pods.
+
 One pod met the service level (failures at most 1%, average at most 4 s) up to 330 users at
 141 req/s and 456 ms, and broke at 360. Two, four and eight pods passed 360 users, but a probe with
 the think time cut to 0.1 s peaked near 160 req/s at every replica count, so those rows are **lower
@@ -97,7 +101,9 @@ four above 240 users; duplicated per-pod caches are a candidate cause that was n
 
 ## Next
 
-Load generation inside the cluster, to measure the real ceiling of four and eight pods. Cache
-locality across replicas, to test the duplicated-cache explanation. Ground-truth evaluation of the
-detector, since "accuracy" here is agreement with the 640 px output. A layer-7 balancer: the
-Ingress manifest is included, but its backend never became healthy.
+The in-cluster benchmark ([EXPERIMENTS.md](EXPERIMENTS.md)) found two things worth testing next, and tried
+neither: a cache shared across replicas, because about half of each pod's CPU went on detector work its
+neighbours repeat; and a liveness probe that survives saturation, because pods restarted under overload.
+A run that starts below 200 users per pod, to find the real capacity at two, four and eight pods.
+Ground-truth evaluation of the detector, since "accuracy" here is agreement with the 640 px output. A
+layer-7 balancer: the Ingress manifest is included, but its backend never became healthy.

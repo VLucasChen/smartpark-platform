@@ -26,6 +26,7 @@ spec:
           curl -fsSL --retry 5 -o model-448.onnx "${ASSETS_BASE_URL}/experiments/model-448.onnx"
           curl -fsSL --retry 5 -o model-448-static.onnx "${ASSETS_BASE_URL}/experiments/model-448-static.onnx"
           curl -fsSL --retry 5 "${ASSETS_BASE_URL}/experiments/model_openvino_model.tar.gz" | tar -xz
+          curl -fsSL --retry 5 "${ASSETS_BASE_URL}/experiments/model_dynamic_openvino_model.tar.gz" | tar -xz
           curl -fsSL --retry 5 "${ASSETS_BASE_URL}/images.tar.gz" | tar -xz
           ls -la /work
       volumeMounts:
@@ -45,7 +46,8 @@ spec:
             --model pytorch=/work/model.pt \
             --model onnx-dynamic=/work/model-448.onnx \
             --model onnx-static=/work/model-448-static.onnx \
-            --model openvino=/work/model_openvino_model \
+            --model openvino-static=/work/model_openvino_model \
+            --model openvino-dynamic=/work/model_dynamic_openvino_model \
             --images /work/images --n 120 --imgsz 448 --conf 0.40 --threads 1 --out /work/result.json
           touch /work/done; sleep 3600
       env:

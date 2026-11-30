@@ -1,0 +1,47 @@
+{
+  "host": "bench-inference",
+  "machine": "x86_64",
+  "processor": "",
+  "cpu_quota": "100000 100000",
+  "cpu_model": "Intel(R) Xeon(R) CPU @ 2.20GHz",
+  "images": 120,
+  "imgsz": 448,
+  "conf": 0.4,
+  "threads": 1,
+  "versions": {
+    "torch": "2.14.0+cpu",
+    "onnxruntime": "1.23.2",
+    "ultralytics": "8.4.153",
+    "openvino": "2026.4.1-22982-e213a147257-releases/2026/4"
+  },
+  "backends": {
+    "pytorch": {
+      "batch1": {
+        "mean_ms": 352.6,
+        "p50_ms": 349.9,
+        "p95_ms": 366.3
+      },
+      "batch6": {
+        "mean_ms": 345.7,
+        "p50_ms": 341.1,
+        "p95_ms": 359.2
+      },
+      "torch_threads_after_run": 1
+    },
+    "openvino": {
+      "batch1": {
+        "mean_ms": 675.2,
+        "p50_ms": 677.6,
+        "p95_ms": 701.3
+      },
+      "batch6": "not supported: RuntimeError",
+      "agreement": {
+        "identical_counts_pct": 85.8,
+        "mean_abs_free_diff": 0.083,
+        "max_abs_free_diff": 1,
+        "mean_abs_occupied_diff": 0.075,
+        "max_abs_occupied_diff": 1
+      }
+    }
+  }
+}

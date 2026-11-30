@@ -1,0 +1,3 @@
+NAME                             READY   STATUS        RESTARTS   AGE   IP           NODE                                       NOMINATED NODE   READINESS GATES
+smartpark-api-5b6c44c4c8-54xqj   1/1     Running       0          32s   10.100.1.8   gke-smartpark-default-pool-be989bdf-67bj   <none>           <none>
+smartpark-api-bb9bc5656-ccqsf    0/1     Terminating   0          51s   10.100.0.6   gke-smartpark-default-pool-be989bdf-z0cg   <none>           <none>

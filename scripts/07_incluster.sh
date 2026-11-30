@@ -15,6 +15,15 @@ G="--project $PROJECT_ID"
 OUT=${OUT:-results/incluster}
 WORKERS=${WORKERS:-5}
 export STEP_SECONDS=${STEP_SECONDS:-120}      # two cache TTLs per step, so each step sees refreshes
+# Wait for a pod to write its done-file; stop at once if the pod fails instead of waiting for ever.
+wait_done() {   # pod file [every]
+  until kubectl exec "$1" -- test -f "$2" 2>/dev/null; do
+    case "$(kubectl get pod "$1" -o jsonpath='{.status.phase}')" in
+      Failed|Succeeded) echo "$1 stopped before writing $2"; kubectl logs "$1" --all-containers --tail=40; return 1;;
+    esac
+    sleep "${3:-30}"
+  done
+}
 render() { sed -e "s|\${IMAGE}|$IMAGE|g" -e "s|\${ASSETS_BUCKET}|$ASSETS_BUCKET|g" \
                -e "s|\${ASSETS_BASE_URL}|https://storage.googleapis.com/$ASSETS_BUCKET|g" "$1"; }
 
@@ -55,6 +64,8 @@ one() {   # pods start step max
     envsubst '${WORKERS} ${PODS} ${START} ${STEP} ${MAX} ${STEP_SECONDS}' < k8s/experiments/master.yaml | kubectl apply -f -
   kubectl wait --for=condition=Ready pod/locust-master --timeout=180s
   until kubectl exec locust-master -- test -f /out/done 2>/dev/null; do
+    [ "$(kubectl get pod locust-master -o jsonpath='{.status.phase}')" = Failed ] && {
+      echo "locust-master failed"; kubectl logs locust-master --tail=40; return 1; }
     sleep "$STEP_SECONDS"; sample "$pods"
   done
   kubectl cp locust-master:/out "$OUT/tmp_$pods" >/dev/null
@@ -90,7 +101,7 @@ bench() {
     --dry-run=client -o yaml | kubectl apply -f -
   render k8s/experiments/bench-inference.yaml | kubectl apply -f -
   kubectl wait --for=condition=Ready pod/bench-inference --timeout=900s
-  until kubectl exec bench-inference -- test -f /work/done 2>/dev/null; do sleep 30; done
+  wait_done bench-inference /work/done 30
   kubectl cp bench-inference:/work/result.json "$OUT/inference_backends.json" >/dev/null
   kubectl logs bench-inference > "$OUT/inference_backends.log"
   kubectl delete pod bench-inference --wait=false

@@ -146,10 +146,11 @@
           </tbody>
         </table>
       </div>
-      <p class="note"><b>Read it honestly.</b> Only the one-pod row is a capacity: it broke at 360 users. The others passed the
-        top step, so they are lower bounds, and a probe with almost no think time peaked near 160 req/s at every replica
-        count, which points at the load generator's path. Eight pods slower than four is a candidate cache-duplication
-        effect that was not isolated.</p>
+      <p class="note"><b>Read it honestly.</b> This is the first benchmark, with load from a laptop. Only the one-pod row was a
+        capacity, and the others were lower bounds. A second run generated the load inside the cluster. It put one pod
+        at about 200 users rather than 330, and eight pods were not slower than four. At four and eight pods the pods
+        restarted under overload, so those runs failed the result validator and are not reported as capacities. The
+        write-up, including a cost overrun, is in <a href="https://github.com/VLucasChen/smartpark-platform/blob/main/docs/EXPERIMENTS.md">docs/EXPERIMENTS.md</a>.</p>
     </section>
 
     <section class="wrap">
@@ -167,7 +168,8 @@
         <div class="card">
           <h3>Not yet</h3>
           <ul>
-            <li>The real ceiling of four and eight pods, which needs load generated inside the cluster</li>
+            <li>The real capacity of two, four and eight pods: the in-cluster runs started too high, and pods restarted at four and eight</li>
+            <li>Whether a shared cache or a sturdier liveness probe helps; the measurements point at both, and neither was tried</li>
             <li>Detection accuracy against ground-truth labels; the model was supplied, not trained here</li>
             <li>A shared cache across replicas, and a working layer-7 Ingress</li>
           </ul>

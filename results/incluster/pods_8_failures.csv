@@ -1,0 +1,10 @@
+Method,Name,Error,Occurrences
+GET,/api/find-carparks,CatchResponseError('HTTP 0'),700
+GET,/api/find-carparks,CatchResponseError('HTTP 502'),2907
+GET,/api/annotate-carpark,CatchResponseError('HTTP 503'),28146
+GET,/api/annotate-carpark,CatchResponseError('HTTP 502'),96
+GET,/api/annotate-carpark,CatchResponseError('HTTP 0'),279
+GET,/api/ops/active-users,"ConnectionRefusedError(111, 'Connection refused')",91
+GET,/api/find-carparks,CatchResponseError('HTTP 500'),66
+GET,/api/find-carparks,CatchResponseError('HTTP 503'),5877
+GET,/api/annotate-carpark,CatchResponseError('HTTP 500'),2

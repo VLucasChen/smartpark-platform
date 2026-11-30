@@ -1,0 +1,5 @@
+[pod/locust-worker-6bf645795f-86pws/worker] [2026-11-30 09:58:43,700] locust-worker-6bf645795f-86pws/INFO/locust.main: Starting Locust 2.42.6
+[pod/locust-worker-6bf645795f-fllkz/worker] [2026-11-30 09:58:43,085] locust-worker-6bf645795f-fllkz/INFO/locust.main: Starting Locust 2.42.6
+[pod/locust-worker-6bf645795f-mhh68/worker] [2026-11-30 09:58:42,924] locust-worker-6bf645795f-mhh68/INFO/locust.main: Starting Locust 2.42.6
+[pod/locust-worker-6bf645795f-ph7pv/worker] [2026-11-30 09:58:43,739] locust-worker-6bf645795f-ph7pv/INFO/locust.main: Starting Locust 2.42.6
+[pod/locust-worker-6bf645795f-zv74p/worker] [2026-11-30 09:58:43,126] locust-worker-6bf645795f-zv74p/INFO/locust.main: Starting Locust 2.42.6

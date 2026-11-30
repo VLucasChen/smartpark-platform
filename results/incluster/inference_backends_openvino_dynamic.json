@@ -1,0 +1,51 @@
+{
+  "host": "bench-inference",
+  "machine": "x86_64",
+  "processor": "",
+  "cpu_quota": "100000 100000",
+  "cpu_model": "Intel(R) Xeon(R) CPU @ 2.20GHz",
+  "images": 120,
+  "imgsz": 448,
+  "conf": 0.4,
+  "threads": 1,
+  "versions": {
+    "torch": "2.14.0+cpu",
+    "onnxruntime": "1.23.2",
+    "ultralytics": "8.4.153",
+    "openvino": "2026.4.1-22982-e213a147257-releases/2026/4"
+  },
+  "backends": {
+    "pytorch": {
+      "batch1": {
+        "mean_ms": 351.9,
+        "p50_ms": 349.3,
+        "p95_ms": 376.0
+      },
+      "batch6": {
+        "mean_ms": 358.6,
+        "p50_ms": 359.0,
+        "p95_ms": 364.4
+      },
+      "torch_threads_after_run": 1
+    },
+    "openvino-dynamic": {
+      "batch1": {
+        "mean_ms": 395.3,
+        "p50_ms": 396.6,
+        "p95_ms": 411.3
+      },
+      "batch6": {
+        "mean_ms": 368.4,
+        "p50_ms": 366.5,
+        "p95_ms": 375.8
+      },
+      "agreement": {
+        "identical_counts_pct": 100.0,
+        "mean_abs_free_diff": 0.0,
+        "max_abs_free_diff": 0,
+        "mean_abs_occupied_diff": 0.0,
+        "max_abs_occupied_diff": 0
+      }
+    }
+  }
+}

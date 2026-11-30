@@ -1,0 +1,95 @@
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3
+[notice] To update, run: pip install --upgrade pip
+WARNING ⚠️ user config directory '/work/yolo/Ultralytics' is not writable, using '/tmp/Ultralytics'. Set YOLO_CONFIG_DIR to override.
+Creating new Ultralytics Settings v0.0.8 file ✅ 
+View Ultralytics Settings with 'yolo settings' or at '/tmp/Ultralytics/settings.json'
+Update Settings with 'yolo settings key=value', i.e. 'yolo settings runs_dir=path/to/dir'. For help see https://docs.ultralytics.com/usage/settings.
+pytorch {"batch1": {"mean_ms": 350.9, "p50_ms": 349.0, "p95_ms": 368.3}, "batch6": {"mean_ms": 360.4, "p50_ms": 359.4, "p95_ms": 370.2}, "torch_threads_after_run": 1}
+Loading /work/model-448.onnx for ONNX Runtime inference...
+[31m[1mrequirements:[0m Ultralytics requirement ['onnx'] not found, attempting AutoUpdate...
+WARNING ⚠️ Retry 1/2 failed: Command '['/opt/venv/bin/python', '-m', 'pip', 'install', '--no-cache-dir', 'onnx']' returned non-zero exit status 1.
+WARNING ⚠️ Retry 2/2 failed: Command '['/opt/venv/bin/python', '-m', 'pip', 'install', '--no-cache-dir', 'onnx']' returned non-zero exit status 1.
+WARNING ⚠️ [31m[1mrequirements:[0m ❌ Command '['/opt/venv/bin/python', '-m', 'pip', 'install', '--no-cache-dir', 'onnx']' returned non-zero exit status 1.
+Collecting onnx
+  Downloading onnx-1.23.2-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (8.7 kB)
+Requirement already satisfied: numpy>=1.23.2 in /work/py (from onnx) (2.5.5)
+Requirement already satisfied: protobuf>=6.31.1 in /work/py (from onnx) (7.36.2)
+Requirement already satisfied: typing_extensions>=4.7.1 in /opt/venv/lib/python3.12/site-packages (from onnx) (4.16.0)
+Collecting ml_dtypes>=0.5.4 (from onnx)
+  Downloading ml_dtypes-0.7.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (11 kB)
+Downloading onnx-1.23.2-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (8.9 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 8.9/8.9 MB 15.1 MB/s eta 0:00:00
+Downloading ml_dtypes-0.7.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (463 kB)
+Installing collected packages: ml_dtypes, onnx
+ERROR: Could not install packages due to an OSError: [Errno 13] Permission denied: '/opt/venv/lib/python3.12/site-packages/ml_dtypes'
+Check the permissions.
+
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3
+[notice] To update, run: pip install --upgrade pip
+
+Using ONNX Runtime 1.23.2 with CPUExecutionProvider
+onnx-dynamic {"batch1": {"mean_ms": 347.0, "p50_ms": 344.6, "p95_ms": 365.6}, "batch6": {"mean_ms": 345.2, "p50_ms": 342.7, "p95_ms": 360.0}, "agreement": {"identical_counts_pct": 100.0, "mean_abs_free_diff": 0.0, "max_abs_free_diff": 0, "mean_abs_occupied_diff": 0.0, "max_abs_occupied_diff": 0}}
+Loading /work/model-448-static.onnx for ONNX Runtime inference...
+[31m[1mrequirements:[0m Ultralytics requirement ['onnx'] not found, attempting AutoUpdate...
+WARNING ⚠️ Retry 1/2 failed: Command '['/opt/venv/bin/python', '-m', 'pip', 'install', '--no-cache-dir', 'onnx']' returned non-zero exit status 1.
+WARNING ⚠️ Retry 2/2 failed: Command '['/opt/venv/bin/python', '-m', 'pip', 'install', '--no-cache-dir', 'onnx']' returned non-zero exit status 1.
+WARNING ⚠️ [31m[1mrequirements:[0m ❌ Command '['/opt/venv/bin/python', '-m', 'pip', 'install', '--no-cache-dir', 'onnx']' returned non-zero exit status 1.
+Collecting onnx
+  Downloading onnx-1.23.2-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (8.7 kB)
+Requirement already satisfied: numpy>=1.23.2 in /work/py (from onnx) (2.5.5)
+Requirement already satisfied: protobuf>=6.31.1 in /work/py (from onnx) (7.36.2)
+Requirement already satisfied: typing_extensions>=4.7.1 in /opt/venv/lib/python3.12/site-packages (from onnx) (4.16.0)
+Collecting ml_dtypes>=0.5.4 (from onnx)
+  Downloading ml_dtypes-0.7.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (11 kB)
+Downloading onnx-1.23.2-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (8.9 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 8.9/8.9 MB 286.1 MB/s eta 0:00:00
+Downloading ml_dtypes-0.7.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (463 kB)
+Installing collected packages: ml_dtypes, onnx
+ERROR: Could not install packages due to an OSError: [Errno 13] Permission denied: '/opt/venv/lib/python3.12/site-packages/ml_dtypes'
+Check the permissions.
+
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3
+[notice] To update, run: pip install --upgrade pip
+
+Using ONNX Runtime 1.23.2 with CPUExecutionProvider
+onnx-static {"batch1": {"mean_ms": 595.5, "p50_ms": 589.5, "p95_ms": 632.2}, "batch6": "not supported: InvalidArgument", "agreement": {"identical_counts_pct": 85.8, "mean_abs_free_diff": 0.083, "max_abs_free_diff": 1, "mean_abs_occupied_diff": 0.075, "max_abs_occupied_diff": 1}}
+Loading /work/model_openvino_model for OpenVINO inference...
+Traceback (most recent call last):
+  File "/script/bench_inference.py", line 152, in <module>
+    main()
+  File "/script/bench_inference.py", line 123, in main
+    run(model, images[:3], a.imgsz, a.conf, 1, pin)                 # warm-up, not timed
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/script/bench_inference.py", line 61, in run
+    res = model.predict(chunk if batch > 1 else chunk[0], imgsz=imgsz, conf=conf, verbose=False)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/ultralytics/engine/model.py", line 541, in predict
+    self.predictor.setup_model(model=self.model, verbose=is_cli)
+  File "/opt/venv/lib/python3.12/site-packages/ultralytics/utils/torch_utils.py", line 97, in disable
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/ultralytics/engine/predictor.py", line 429, in setup_model
+    self.model = AutoBackend(
+                 ^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/ultralytics/utils/torch_utils.py", line 97, in disable
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/ultralytics/nn/autobackend.py", line 245, in __init__
+    self.backend = self._BACKEND_MAP[format](model, **backend_kwargs)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/ultralytics/nn/backends/base.py", line 105, in __init__
+    self.load_model(weight)
+  File "/opt/venv/lib/python3.12/site-packages/ultralytics/nn/backends/openvino.py", line 49, in load_model
+    ov_model = core.read_model(model=str(w), weights=w.with_suffix(".bin"))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/work/py/openvino/_ov_api.py", line 603, in read_model
+    return Model(super().read_model(model, weights, config))
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: Exception from src/inference/src/cpp/core.cpp:84:
+Exception from src/inference/src/model_reader.cpp:148:
+Unable to read the model: "/work/model_openvino_model/._model.xml" Please check that model format: ".xml" is supported and the model is correct. Available frontends: tf ir pytorch paddle tflite jax onnx 
+
+

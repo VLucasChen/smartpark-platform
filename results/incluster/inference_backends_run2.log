@@ -1,0 +1,13 @@
+Defaulted container "bench" out of: bench, fetch (init)
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3
+[notice] To update, run: pip install --upgrade pip
+WARNING ⚠️ user config directory '/work/yolo/Ultralytics' is not writable, using '/tmp/Ultralytics'. Set YOLO_CONFIG_DIR to override.
+Creating new Ultralytics Settings v0.0.8 file ✅ 
+View Ultralytics Settings with 'yolo settings' or at '/tmp/Ultralytics/settings.json'
+Update Settings with 'yolo settings key=value', i.e. 'yolo settings runs_dir=path/to/dir'. For help see https://docs.ultralytics.com/usage/settings.
+pytorch {"batch1": {"mean_ms": 352.6, "p50_ms": 349.9, "p95_ms": 366.3}, "batch6": {"mean_ms": 345.7, "p50_ms": 341.1, "p95_ms": 359.2}, "torch_threads_after_run": 1}
+Loading /work/model_openvino_model for OpenVINO inference...
+Using OpenVINO LATENCY mode for batch=1 inference on CPU...
+openvino {"batch1": {"mean_ms": 675.2, "p50_ms": 677.6, "p95_ms": 701.3}, "batch6": "not supported: RuntimeError", "agreement": {"identical_counts_pct": 85.8, "mean_abs_free_diff": 0.083, "max_abs_free_diff": 1, "mean_abs_occupied_diff": 0.075, "max_abs_occupied_diff": 1}}
+wrote /work/result.json
