@@ -13,11 +13,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.services.demo_lot import render  # noqa: E402
 
 
-def main(out: str, count: int = 12) -> None:
+def main(out: str, count: int = 36) -> None:
     path = Path(out)
     path.mkdir(parents=True, exist_ok=True)
     for i in range(count):
-        img, taken = render(i)
+        img, taken, total = render(i)
         img.save(path / f"demo_{i:03d}.jpg", "JPEG", quality=85)
     print(f"wrote {count} images to {path}")
 
