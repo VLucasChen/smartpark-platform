@@ -1,0 +1,156 @@
+# Postmortems from testing
+
+These are problems found while building and load-testing SmartPark. **None of them happened in production:** there
+were no real users, and the load came from my own test scripts. They are written the way a postmortem would be, because
+the useful part is the reasoning: what was observed, what was assumed, what turned out to be true, and what stops it
+coming back. Where the records do not say how something was noticed, this page says so instead of inventing a story.
+
+Each entry has the evidence it rests on in [DECISIONS.md](DECISIONS.md), [EXPERIMENTS.md](EXPERIMENTS.md) or the code.
+
+| # | What went wrong | Status |
+|---|---|---|
+| 1 | A setting everyone read as correct was silently undone at run time | Fixed |
+| 2 | The admission limit did not limit anything | Fixed |
+| 3 | One slow request could fail everyone waiting behind it | Fixed |
+| 4 | The readiness probe took a busy pod out of service | Fixed, not re-measured |
+| 5 | Benchmark numbers that looked fine were wrong | Fixed, and checked by a validator |
+| 6 | A 20-image request killed the container | Fixed |
+| 7 | Pods restarted under overload | **Open, cause not confirmed** |
+| 8 | A paid test cluster ran 3.5 hours longer than intended | Fixed, process changed |
+
+---
+
+## 1. The torch thread count was reset after it was set
+
+**Impact.** Inference ran at 1019.9 ms per image instead of 471.1 ms, 2.17 times slower. It also produced a false
+result: an experiment with 99 car parks appeared to show the service collapsing (1.79 req/s against 11.81, a 55%
+failure rate), and a capacity model was built on it. On the fixed build the same experiment gave 10.24 req/s with 1% failures,
+so the "collapse" was withdrawn.
+
+**What was believed.** `torch_threads` was set to 1 in the config, the startup log said 1, and the documentation said
+1. A separate experiment had shown that more threads than the 1-vCPU quota is slower and gets the container throttled.
+
+**What was true.** ultralytics resets the thread count during the first `predict()`, which runs at warm-up, so the
+process ran at 3 threads. Nothing read the value at run time, so every place that reported it repeated the setting rather than the fact.
+
+**How it was found.** The records show the controlled comparison that confirmed it (same image and quota, only the
+order of setting and warm-up changed). They do not record what first made me suspect it.
+
+**Fix.** `_pin_threads()` re-asserts the count after warm-up and before each batch, and the warm-up log prints the value
+actually in force.
+
+**What it taught.** A number that is only ever read from the place that set it proves nothing. The reading that matters is
+the one taken from the running process. This is also why one wrong measurement is more dangerous than a missing one: it
+carried a confident, quantified, false conclusion for a while.
+
+## 2. The admission limit did not limit anything
+
+**Impact.** The service was meant to refuse work above 32 requests in flight. With the limit lowered to 2 and 20
+concurrent `annotate` calls, in-flight peaked at 20 and nothing was shed.
+
+**Cause.** The slot was counted inside `predict_batch`, which runs after the photos are fetched and decoded. Every
+request arriving during those `await`s read a counter that had not moved yet.
+
+**Fix.** The slot is taken synchronously at admission and released in a `finally`. The same test now admits 2 and sheds 18.
+A second, related rule: a cancelled `await` does not stop a running thread, so the slot is held until the worker thread
+really finishes; releasing it on cancellation would free capacity the CPU is still using.
+
+**What it taught.** A limit has to be tested at its boundary, with a limit small enough to reach. At the shipped value of
+32 the defect would not have shown.
+
+## 3. One slow request could fail everyone waiting behind it
+
+**Impact.** Concurrent requests for the same car park share one detector run. Waiters awaited the shared future directly,
+so cancelling a waiter (a request timing out) cancelled the shared future, and the request that owned the run then raised
+`InvalidStateError` when it tried to publish. Every request is wrapped in a timeout, so one slow caller failed the others
+queued behind it. A second defect in the same code logged a full traceback for every shed request: 124 lines in 90 s during
+overload, written while the CPU was already exhausted, and reporting a handled condition as a fault.
+
+**Fix.** Waiters await through `asyncio.shield`, the owner checks `done()` before publishing, and a done-callback consumes
+exceptions that nobody joined.
+
+**What it taught.** Sharing work between requests couples their failures. The shared object needs the same care as a
+shared lock.
+
+## 4. The readiness probe took a busy pod out of service
+
+**Impact.** The first deep `/readyz` awaited a real forward pass. Under overload (99 car parks, 30 users, one pod) it exceeded
+the kubelet's 3 s timeout 16 times in 99 s and marked a healthy, busy pod NotReady. With one replica that empties the
+Service's endpoints, so congestion becomes an outage. During the same overload the liveness probe never failed once.
+
+**Before that.** The first version returned 200 whenever a boolean set at startup was true, so a pod whose model had since
+died stayed in rotation. The deep probe was the fix for that, and it created this problem.
+
+**Fix.** The probe answers from the last result at once and refreshes it in the background. A pod is only called
+degraded if the background probe has been pending for 60 s and no image finished in that time, which a busy pod never meets
+and a wedged one always does. Liveness stays shallow on purpose, so a slow pod is not restarted.
+
+**Caveat.** The figure of 16 in 99 s was measured on the build that still had the thread defect (entry 1), and it was not repeated
+afterwards. The mechanism is sound; the number is from a degraded setup.
+
+**What it taught.** Fixing one failure mode can build the next. The check that proves a pod can serve must not depend on
+the thing that is saturated when the pod is busy.
+
+## 5. Benchmark numbers that looked fine were wrong
+
+Three separate defects, each found by checking the data rather than trusting it:
+
+- **Averaging an average.** The script averaged Locust's cumulative average response time, which includes every earlier
+  load step. A step that averaged 87.2 ms was reported as 618.8 ms. The fix differences the cumulative totals.
+- **Merged runs.** Locust appends to an existing history file, so re-running left two runs in one CSV and the counters
+  restarted, producing negative rates. Each point now starts from empty files.
+- **A generator that was the limit.** A probe with almost no think time peaked near 160 req/s at every replica count, which
+  pointed at the load path from one laptop to Sydney rather than the service. The in-cluster rerun then showed the first
+  benchmark had also overstated one pod's peak goodput (141 req/s from the laptop, 108 req/s in the cluster), with the
+  runs differing in more than the load path, so the gap is not put down to one cause.
+
+**Fix.** `scripts/validate_results.py` turns "the numbers look fine" into a check: it rejects merged runs, gaps and
+overlapping runs, and failures that are not HTTP responses, and flags points where the generator may have been the limit.
+CI runs it on the first benchmark's committed data.
+
+**What it taught.** Every conclusion this project got wrong came from data that looked reasonable. A result needs a check
+that can fail.
+
+## 6. A 20-image request killed the container
+
+**Impact.** One forward pass over the 20 images of an `n=10` request needed about 2 GiB, and the container was OOMKilled
+(exit 137) at its 1.5 GiB limit.
+
+**Fix.** Inference is chunked, so memory depends on the chunk and not on `n`. At imgsz 448, chunk 6 peaks at 851 MiB, chunk
+20 at 1220 MiB and is slower. Walking the batch up in one process, 11 images survive at 98.6% of the limit and 12 kill the container.
+
+**Why it survived this long.** The load model stopped at `n=5`, so no test ever generated a 20-image request. The load
+model now includes the maximum. A load model that cannot reach the boundary cannot validate behaviour at the boundary.
+
+## 7. Pods restarted under overload (open)
+
+**What was observed.** In the in-cluster runs at four and eight pods, pod uptimes reset (three times at four pods, once at
+eight), three of the eight pods were at times unreachable, and the failure files held 502s, `HTTP 0` and `Connection
+refused` alongside the 503s the service sends on purpose. Both runs fail the result validator and are not reported as capacities.
+
+**What is known.** Memory peaked at 69% of the limit, so it was not an out-of-memory kill. CPU sat at the 1000 m limit.
+
+**What is not known.** The reason for the restarts. The leading hypothesis is that a saturated pod could not answer its liveness
+probe (3 s timeout, three failures) and was restarted, but the cluster's events were deleted with the cluster, so
+`kubectl describe` could not be read afterwards. This is a hypothesis.
+
+**What would settle it.** Rerun with the pod events and `Last State` captured before teardown, and a more tolerant liveness
+probe as the test of the hypothesis. Neither has been done.
+
+**What it taught.** Collect the evidence before destroying the environment. This is the entry where I could not close the
+investigation because I had not.
+
+## 8. A paid test cluster ran 3.5 hours longer than intended
+
+**Impact.** A five-node cluster was approved for four hours (about AUD 6). It ran 6.5 hours (about AUD 9.4, estimated at the
+hourly rate, not read from a bill). The experiments finished at 09:58 UTC and the cluster was deleted at 13:31.
+
+**Cause.** The deletion timer was a `sleep` process on the laptop that drove the cluster, and the laptop slept overnight,
+freezing it. I also waited for a completion notice instead of checking the time.
+
+**Fix.** Deletion now happens in the same process as the work, in a `finally` block that runs however the run ends, and
+every step checks the elapsed time first. The later video recording used this, with a hard 55-minute guard and a check for
+leftover resources after deletion.
+
+**What it taught.** A safety mechanism that depends on the thing it protects against is not a safety mechanism. The
+overrun is also disclosed in [EXPERIMENTS.md](EXPERIMENTS.md) instead of being left out.

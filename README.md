@@ -11,7 +11,9 @@
   <a href="https://vlucaschen.github.io/smartpark-platform/"><b>Project page</b></a> ·
   <a href="docs/ARCHITECTURE.md"><b>Architecture</b></a> ·
   <a href="#load-testing"><b>Load testing</b></a> ·
-  <a href="docs/DECISIONS.md"><b>Decisions</b></a>
+  <a href="docs/DECISIONS.md"><b>Decisions</b></a> ·
+  <a href="docs/POSTMORTEMS.md"><b>Postmortems</b></a> ·
+  <a href="docs/DEBUGGING.md"><b>Debugging</b></a>
 </p>
 
 <p align="center">
