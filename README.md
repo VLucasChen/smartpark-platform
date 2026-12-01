@@ -54,8 +54,8 @@ answering hundreds of users at once depends on caching, load shedding, autoscali
 ## Screens
 
 <p align="center">
-  <img src="docs/images/demo.gif" width="85%" alt="Walkthrough: find six car parks, keep those with at least 30 free, sort by share free, then open the camera frame behind a count">
-  <br><sub>Four steps in one session, recorded from the running page: find, filter, sort, and open the frame behind a count.</sub>
+  <a href="https://vlucaschen.github.io/smartpark-platform/video/smartpark-pod.mp4"><img src="docs/images/pod-poster.jpg" width="85%" alt="Play the 100-second recording: a pod starting on GKE, its resource limits, the web client running the real model, and three pods merging their user counts"></a>
+  <br><sub>Watch the 100-second recording of the real deployment: a pod starting on GKE with the real model, its limits and probes, the web client, and three pods merging their user counts. It was recorded on a one-node cluster created for the video and deleted afterwards. The terminal output is real; the command line is typed for the video and waits are cut. The page is opened through <code>kubectl port-forward</code>, because the browser used for the capture will not open a plain-http page on a remote address.</sub>
 </p>
 
 <p align="center">

@@ -122,9 +122,13 @@
     <section class="wrap">
       <h2>The web client</h2>
       <p class="sub">Three static files served by the API. A schematic map and a ranked list, sort and filter controls, the
-        camera frame behind each count, and the operations data. Shown here running in Docker with the real model.</p>
-      <div class="diagram" style="margin-bottom:16px"><img src="images/demo.gif" alt="Walkthrough: find six car parks, keep those with at least 30 free, sort by share free, then open the camera frame behind a count" loading="lazy"></div>
-      <p class="caption" style="margin:-4px 0 18px">Four steps in one session, recorded from the running page.</p>
+        camera frame behind each count, and the operations data. The screenshots below were taken running in Docker with the real model.</p>
+      <video controls preload="metadata" poster="images/pod-poster.jpg" style="width:100%;border-radius:12px;border:1px solid var(--border);margin-bottom:8px">
+        <source src="video/smartpark-pod.mp4" type="video/mp4">
+        Your browser cannot play the video. <a href="video/smartpark-pod.mp4">Download it</a>.
+      </video>
+      <p class="caption" style="margin:0 0 18px">100 seconds on a one-node GKE cluster created for the video and deleted afterwards: a pod starting with the real model,
+        its limits and probes, the web client, and three pods merging their user counts. Terminal output is real; the command is typed for the video and waits are cut.</p>
       <div class="pair">
         <img src="images/web-light.jpg" alt="The web client in light mode: a schematic map of the car parks, the ranked list, an annotated frame and operations tiles" loading="lazy">
         <img src="images/web-dark.jpg" alt="The web client in dark mode with a filter keeping car parks with at least 30 free" loading="lazy">
