@@ -20,3 +20,11 @@ results/pods_*.html
 
 # Synthetic demo images and local environments
 demo_data/
+
+# Terraform: state can hold secrets and is never committed
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log

@@ -1,0 +1,6 @@
+project_id = "your-project-id"
+
+# To try this beside a cluster made with the gcloud scripts, use different names:
+# name                 = "smartpark-tf"
+# assets_bucket_suffix = "smartpark-tf-assets"
+# loadgen_nodes        = 2

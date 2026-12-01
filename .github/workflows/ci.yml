@@ -46,3 +46,15 @@ jobs:
           tags: smartpark-api:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  terraform:
+    # Formatting and validation only. Nothing here can plan or apply: CI has no cloud credentials.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+      - run: terraform -chdir=terraform fmt -check -diff
+      - run: terraform -chdir=terraform init -backend=false
+      - run: terraform -chdir=terraform validate
