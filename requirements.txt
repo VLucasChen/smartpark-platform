@@ -5,7 +5,7 @@ pydantic==2.13.5
 pydantic-settings==2.15.0
 httpx==0.28.1
 ultralytics==8.4.153
-pillow==12.3.0
+pillow==13.0.0
 # ultralytics monkey-patches PIL.Image.open to register a HEIF opener, which imports
 # pi_heif unconditionally -- without it every Image.open() raises ModuleNotFoundError.
 pi_heif==1.4.0
