@@ -67,10 +67,11 @@ pip install -r requirements-dev.txt && pytest      # runs on the fake detector, 
 | `app/middleware.py`, `app/logging_config.py` | Request ids, JSON structured logs, access log → request log |
 | `tests/` | pytest suite (runs with a fake detector, no weights needed) |
 | `Dockerfile`, `requirements.txt` | Multi-stage image, CPU-only torch, no weights baked in |
-| `k8s/` | ConfigMap, Deployment (init container + probes + resources), Service, HPA, PDB |
+| `k8s/` | ConfigMap, Deployment (init container + probes + resources), Service, HPA, PDB, Ingress, workload identity; `k8s/experiments/` for the in-cluster load generator and the inference benchmark |
+| `terraform/` | The same infrastructure as `scripts/01_setup_gcp.sh`, as code; applied and destroyed once, see its README |
 | `locust/locustfile.py` | Load-generation script (+ optional step-load shape for benchmarking) |
-| `scripts/` | Numbered GCP scripts: setup → upload assets → build → deploy → benchmark → plot |
-| `results/` | Benchmark raw data: the Locust CSVs behind every number in the report, plus the three generated plots |
+| `scripts/` | Numbered GCP scripts (setup → upload assets → build → deploy → benchmark → workload identity → in-cluster benchmark → liveness experiment), the result validator, plotting and per-pod analysis, and the detector evaluation (`acpds_*.py`, `cnr_prepare.py`) |
+| `results/` | Raw data behind every number in the docs: the first benchmark's Locust CSVs and plots, `incluster/` for the second, and `evaluation/` for the detector evaluation |
 
 ## API
 
@@ -99,8 +100,9 @@ pip install -r requirements-dev.txt && pytest      # runs on the fake detector, 
 }
 ```
 
-Errors always carry `"status": "error"` and a human-readable `msg`: `422` invalid parameters,
-`404` unknown car park, `502` camera unreachable, `503` (+ `Retry-After`) when the pod is shedding load.
+Errors always carry `"status": "error"`, a human-readable `msg` and a `request_id` (also sent as
+the `x-request-id` header): `422` invalid parameters, `404` unknown car park, `502` camera unreachable,
+`503` (+ `Retry-After: 1`) when the pod is shedding load, `504` (+ `Retry-After: 5`) past the 60 s deadline.
 
 ## Run locally
 
@@ -213,7 +215,8 @@ Interactive mode: `locust -f locust/locustfile.py --host http://<LB-IP>` then op
 * **Input hardening.** `n` is validated (`≥1`) and clamped to 10, so `n=100000` cannot trigger
   thousands of inferences; `uuid` length is bounded; unknown car parks are 404.
 * **Guaranteed QoS pods.** `requests == limits` (1 vCPU, 1.5 GiB). `torch_threads = 1` matches
-  the CPU limit so the kernel never throttles the pod; a pod is the unit of scaling.
+  the CPU limit, which keeps throttling small rather than absent: 14 throttle events against 287 at
+  4 threads. A pod is the unit of scaling.
 * **Runtime-mounted model.** A 20 MB `curl` init container pulls the weights and dataset from
   GCS into an `emptyDir`; the image (≈1 GB, CPU-only torch) never changes when the model does.
 * **Probes.** `startupProbe` gives the model up to 3 min to load; `readinessProbe` on `/readyz`
@@ -244,6 +247,7 @@ Interactive mode: `locust -f locust/locustfile.py --host http://<LB-IP>` then op
   the HPA, which averages across pods. A controlled A/B showed the skew is specific to
   scale-out - once two pods are running, work splits 8:6 either way - because existing
   keep-alive connections never migrate to a pod that appears later. The proper fix is L7
-  balancing (`k8s/ingress.yaml`); `SMARTPARK_MAX_REQUESTS_PER_CONNECTION` is the
-  application-layer mitigation used instead.
+  balancing (`k8s/ingress.yaml`). `SMARTPARK_MAX_REQUESTS_PER_CONNECTION` is an application-layer
+  mitigation that closes a connection after N responses; it is set to 0 (off) in `k8s/configmap.yaml`, and
+  the benchmarks ran without it.
 * Car parks are simulated in-process; each pod owns "its" cameras (`camera_base_url = 127.0.0.1`).

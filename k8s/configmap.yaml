@@ -33,7 +33,7 @@ data:
   SMARTPARK_CAMERA_MODE: "http"
   SMARTPARK_CAMERA_BASE_URL: "http://127.0.0.1:8000"   # each pod talks to "its" cameras locally
   # 0 = off. Set to e.g. 20 to make the server close a connection every 20 responses,
-  # so keep-alive clients rebalance onto pods added by the HPA (see docs/ §14).
+  # so keep-alive clients rebalance onto pods added by the HPA (docs/RUNBOOK.md, Known limitations).
   # Unnecessary behind an L7 load balancer.
   SMARTPARK_MAX_REQUESTS_PER_CONNECTION: "0"
   SMARTPARK_LOG_LEVEL: "INFO"
@@ -43,6 +43,6 @@ data:
   # Where the init container fetches runtime assets from (public-read GCS bucket).
   ASSETS_BASE_URL: "https://storage.googleapis.com/${ASSETS_BUCKET}"
   # Change this (then `kubectl rollout restart deploy/smartpark-api`) to ship a new model
-  # without rebuilding the image. Verified on the live cluster - see README.
+  # without rebuilding the image. Verified on the live cluster - see docs/RUNBOOK.md.
   MODEL_OBJECT: "model/model.pt"
   IMAGES_OBJECT: "images.tar.gz"

@@ -86,7 +86,7 @@ One pod met the service level (failures at most 1%, average at most 4 s) up to 3
 141 req/s and 456 ms, and broke at 360. Two, four and eight pods passed 360 users, but a probe with
 the think time cut to 0.1 s peaked near 160 req/s at every replica count, so those rows are **lower
 bounds**: the limit was the load generator's path, not the service. Eight pods were slower than
-four above 240 users; duplicated per-pod caches are a candidate cause that was not isolated.
+four above 240 users from the laptop; with the load generated in the cluster this did not reproduce.
 
 ## Defects found by measuring
 

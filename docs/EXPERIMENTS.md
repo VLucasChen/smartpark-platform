@@ -1,6 +1,6 @@
 # Experiments after the first benchmark
 
-The first benchmark ([README](../README.md#benchmark)) left three questions open. This page records how each
+The first benchmark ([DECISIONS.md](DECISIONS.md#what-the-final-run-measured)) left three questions open. This page records how each
 was tested and what came out, including where the answer is "not established". The criteria were written
 before the runs. Raw data is in [`results/incluster/`](../results/incluster/).
 

@@ -112,7 +112,7 @@ class YoloDetector(BaseDetector):
         arrives. Measured in-pod on an e2-standard-4 with a 1-vCPU quota: the count read
         back as 3 after the first predict, and inference ran at 1019.9 ms/image against
         471.1 ms/image once re-asserted - 2.17x slower, because exceeding the CPU quota
-        makes the kernel throttle the container (see the CFS counters in EVIDENCE.md 3).
+        makes the kernel throttle the container (see `torch_threads` in docs/DECISIONS.md).
         """
         if self._torch.get_num_threads() != self.torch_threads:
             self._torch.set_num_threads(self.torch_threads)

@@ -1,12 +1,12 @@
 """Locust load-generation script for SmartPark.
 
 Each simulated user gets its own uuid and behaves like a driver: mostly asks
-for the best car parks (n between 1 and 5), sometimes asks for the annotated
-photo of one of the car parks it was just given, and occasionally an operator
-peeks at the active-user count.
+for the best car parks (n from 1 to 10, weighted towards 3), sometimes asks for
+the annotated photo of one of the car parks it was just given, and occasionally
+an operator peeks at the active-user count.
 
 Run interactively:   locust -f locust/locustfile.py --host http://<LB-IP>
-Headless benchmark:  see scripts/benchmark.sh (uses the step-load shape below).
+Headless benchmark:  see scripts/05_benchmark.sh (uses the step-load shape below).
 """
 
 import os

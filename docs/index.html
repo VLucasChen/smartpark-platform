@@ -106,7 +106,7 @@
         <div class="card"><div class="num">3.2x</div><h3>Throughput from caching</h3>
           <p>A 60 s detection cache with single-flight took the hit rate from 47% to 94%. Cost follows car parks, not traffic.</p></div>
         <div class="card"><div class="num">0%</div><h3>Failures with load shedding</h3>
-          <p>Beyond 32 requests in flight the pod answers 503 with Retry-After at once. A limit of 16 failed 3.0% of requests.</p></div>
+          <p>Beyond 32 requests in flight the pod answers 503 with Retry-After at once. In a one-pod overload test, a limit of 32 failed no requests and 16 failed 3.0%.</p></div>
         <div class="card"><div class="num">2.17x</div><h3>Faster after a silent bug</h3>
           <p>ultralytics reset the torch thread count, so pods ran 3 threads on 1 vCPU. Pinning it took 1019.9 to 471.1 ms per image.</p></div>
       </div>
@@ -162,7 +162,7 @@
             <li>Tests in CI, including Kubernetes manifest invariants, a contract between the web client and the API, checks on the API reference and on the error shapes</li>
             <li>Graceful drain: an in-flight request survived a restart three times out of three</li>
             <li>Active users merged across pods as sets of ids: one pod saw 14 of 30 users, the merge reported 30, and a test with a user on two pods gets 2 where adding would say 3</li>
-            <li>A result validator that rejects merged runs and generator-limited data</li>
+            <li>A result validator that rejects merged runs, gaps and overlaps, and flags points where the load generator may have been the limit</li>
           </ul>
         </div>
         <div class="card">

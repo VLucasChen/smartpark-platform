@@ -56,7 +56,7 @@ kubectl exec <pod> -c api -- python -c "import urllib.request as u; print(u.urlo
 |---|---|
 | `uptime_seconds` | A small number on one pod means it restarted |
 | `detector.in_flight` | Work in progress on this pod right now |
-| `detector.avg_inference_ms` | Compare with the 350 ms per image measured at 448 px. Much higher means the CPU is contended or the thread count has been reset (postmortem 1) |
+| `detector.avg_inference_ms` | Wall-clock time per image, averaged since the pod started. It includes waiting for the CPU, so it rises with load: on the fixed build it was 434 to 521 ms with one pod and a median of 820 ms (up to 939) with four, against 350 ms for one image on an idle pod |
 | `detection_cache`, `user_cache`, `annotation_cache` | Hit rates. A cold pod has low ones, which explains latency right after a restart |
 | `pending_single_flight` | Detector runs shared between concurrent requests |
 | `admitted`, `requests_shed` | Admission control state |
@@ -67,10 +67,12 @@ whether one car park or one user is responsible.
 ## 4. Questions I ask in each situation
 
 **Latency is high but nothing fails.**
-Check `avg_inference_ms` first. If it is near 350 ms per image, the pod is just busy: look at `in_flight` and cache hit
-rates. If it is roughly double, suspect the thread count, because that exact fault produced 2.17 times slower inference
-and was invisible in the configuration. A CPU throttling counter confirms it (the `nr_throttled` and `throttled_usec`
-lines in the container's `cpu.stat`): 4 threads on a 1 vCPU quota gave 287 throttle events, 1 thread gave 14.
+Look at CPU, `in_flight` and cache hit rates first: a pod at its CPU limit with a cold cache is simply busy, and
+`avg_inference_ms` doubles under load on a healthy pod, so a high value alone proves little. Suspect the thread count
+when inference is slow on a pod that is *not* busy, because that exact fault produced 2.17 times slower inference and
+was invisible in the configuration. Two checks settle it: the `warmup complete` log line prints the thread count
+actually in force, and the throttling counters (the `nr_throttled` and `throttled_usec` lines in the container's
+`cpu.stat`) climb fast when threads exceed the quota: 4 threads on a 1 vCPU quota gave 287 throttle events, 1 thread 14.
 
 **Requests are shed (`503`) and the pod is healthy.**
 That is the admission limit doing its job. Ask whether it is the right level of load for the capacity (about 200 users

@@ -141,8 +141,8 @@ still evidence; a single number the evidence cannot distinguish is not claimed a
 | Constraint | Must fit three 1-vCPU pods and stay inside the budget |
 | Chain | Every 4 vCPU / 16 GiB machine the zone offers was priced from the Cloud Billing API in AUD. e2 is cheapest per hour at 0.2644, ahead of n4 (+19 %), n2d and t2d (+26 %), c3 (+33 %), c2d (+36 %) and n2 (+45 %) |
 | Measured the other way too | Per image the ranking reverses. One core does **154.5 ms on n4-standard-4** (Xeon Platinum 8581C) against **349.5 ms on e2**, so n4 is 47 % cheaper per thousand images. T2D (EPYC 7B13) is 336.6 ms at imgsz 512 against e2's 453.7, which is 25.8 % faster for 26 % more money, effectively a tie |
-| Why e2 still wins here | Cost per image only matters when the CPU is the bottleneck, and it is not: the load generator caps near 30 req/s, which one pod absorbs with zero shedding, so faster inference would leave the cluster idle sooner rather than shorten any run. Costed over this project's 24.7 node hours, **n4 would have cost 20 % more**, AUD 8.02 against 6.66 |
-| Revisit if | The workload becomes inference bound. Note n4 also forces hyperdisk, which is 0.1390 AUD per GiB-month against 0.0751 for pd-standard |
+| Why e2 was kept | When this was decided, the load generator capped near 30 req/s, which one pod absorbed with zero shedding, so faster inference would only have left the cluster idle sooner. Costed over the 24.7 node hours used up to then, **n4 would have cost 20 % more**, AUD 8.02 against 6.66 |
+| Revisit: now due | That premise no longer holds. In the later benchmarks the pods sat at their CPU limit under load ([EXPERIMENTS.md](EXPERIMENTS.md)), so the workload is inference bound and n4's lower cost per image is the stronger case. Not re-tested. Note n4 also forces hyperdisk, which is 0.1390 AUD per GiB-month against 0.0751 for pd-standard |
 | Disk | The boot disk is read once at node start; the init container then pulls assets over the network. IOPS are irrelevant, so the cheapest class wins |
 
 ### `region: australia-southeast1`
@@ -202,7 +202,7 @@ still evidence; a single number the evidence cannot distinguish is not claimed a
 
 | | |
 |---|---|
-| Constraint | The requirements fix the car-park count to a configurable 10 to 99 and requires at least 2n of them to be queried |
+| Constraint | The requirements fix the car-park count to a configurable 10 to 99 and require at least 2n of them to be queried |
 | Chain | `max_n` is **derived**: the effective ceiling is `min(max_n, num_carparks / 2)`. It is not an independent choice, and the earlier justification, "20 is the minimum that satisfies n=10", was circular |
 | **The defect** | With the smallest configuration allowed, 10 car parks and `max_n=10`, a request for n=10 returned 10 results after querying only 10 car parks, silently breaking the 2n rule. Clamping to both bounds fixes every supported configuration |
 | **A conclusion this project got wrong** | An experiment appeared to show that 99 car parks collapse the service: 1.79 req/s against 11.81, a 55 % failure rate, 41 % hit rate, 94 shed. A capacity model was built on it. **It was an artefact of the thread defect.** Re-running on the fixed build: **10.24 req/s, 21 failures in 1532 (1 %), 90.5 % hit rate**, capacity 2.73 images/s and a ceiling near 164 car parks. There is no collapse, and at this scale the car-park count is not a performance constraint. A performance bug produced a plausible, quantified, internally consistent conclusion that was false |
@@ -341,8 +341,12 @@ One service-side effect does show through: **eight pods are slower than four at 
 240 users**, 1398 against 505 ms at 360. Each replica keeps its own cache, so 20 car parks at a
 60 s TTL cost one pod 0.33 inferences/s and eight pods 2.7 for the same traffic, with less of it
 landing on a warm entry. Per-pod caching is what makes one pod cheap and eight pods expensive.
+With the load generated inside the cluster, eight pods out-carried four and this effect did not reproduce, so the
+laptop's path is the better explanation ([EXPERIMENTS.md](EXPERIMENTS.md), section 2); the duplicated detector work
+is real and measured there.
 
-Per-configuration Locust HTML and CSV, the plots and the results table are in `../results/`, all
+Per-configuration Locust CSVs, the plots and the results table are in `../results/` (the HTML reports are
+regenerable from the CSVs and are not committed), all
 four points from one run on one cluster, gated by `scripts/validate_results.py`, which checks
 that each file holds one contiguous run, that time moves forward without long gaps, that the
 four points do not overlap, that failures are HTTP responses rather than transport errors, and

@@ -48,7 +48,11 @@ def main() -> None:
            "One row per load step and configuration. `spread` is the coefficient of variation of the pods'",
            "request counts in the step (0 = perfectly even). `images` is detector images per pod in the step,",
            "the work each pod does for itself because caches are per pod. `worker CPU` is the busiest load",
-           "worker; above 70% of its one-CPU limit the generator may be the limit, not the service.", ""]
+           "worker; above 70% of its one-CPU limit the generator may be the limit, not the service.",
+           "",
+           "A pod whose detector counter went backwards between two samples had restarted; it is counted under",
+           "`restarted` and left out of that step's image range, because work before the restart is lost.",
+           "Samples taken after Locust's last record, when no load was running, are not shown.", ""]
     for hist in sorted(DIR.glob("pods_*_stats_history.csv"), key=lambda p: int(p.name.split("_")[1])):
         pods = int(hist.name.split("_")[1])
         with hist.open() as fh:
@@ -81,27 +85,34 @@ def main() -> None:
                     gen[float(row[0])].append(millicores(row[2]))
 
         out += [f"## {pods} pod(s)", "",
-                "| Users | Requests per pod (min / max) | Spread | Images per pod in step (min / max) | Detection hit rate (min / max) | Service CPU per pod (min / max) | Busiest worker CPU |",
-                "|---|---|---|---|---|---|---|"]
+                "| Users | Requests per pod (min / max) | Spread | Images per pod in step (min / max) | Detection hit rate (min / max) | Service CPU per pod (min / max) | Busiest worker CPU | Restarted |",
+                "|---|---|---|---|---|---|---|---|"]
         prev_images: dict[str, int] = {}
+        last_record = history[-1][0] if history else 0.0
         for ts in sorted(snaps):
             rows = snaps[ts]
             users = users_at(history, ts)
-            reqs = [r[1] for r in rows]
-            images = []
+            images, restarted = [], 0
             for pod, _, total, _, _ in rows:
-                images.append(total - prev_images.get(pod, 0))
+                if total < prev_images.get(pod, 0):
+                    restarted += 1                    # the counter restarted with the process
+                else:
+                    images.append(total - prev_images.get(pod, 0))
                 prev_images[pod] = total
+            if not users or ts > last_record:
+                continue                              # no load was running at this sample
+            reqs = [r[1] for r in rows]
             hits = [r[3] for r in rows]
             c = cpu.get(ts, [])
             g = gen.get(ts, [])
             busiest = max(g) if g else None
             flag = " (generator near its limit)" if busiest and busiest > 0.7 * WORKER_CPU_LIMIT_M else ""
             out.append(
-                f"| {users} | {min(reqs)} / {max(reqs)} | {cv(reqs):.2f} | {min(images)} / {max(images)} | "
-                f"{min(hits):.0%} / {max(hits):.0%} | "
+                f"| {users} | {min(reqs)} / {max(reqs)} | {cv(reqs):.2f} | "
+                + (f"{min(images)} / {max(images)}" if images else "n/a") + " | "
+                + f"{min(hits):.0%} / {max(hits):.0%} | "
                 + (f"{min(c)}m / {max(c)}m" if c else "n/a") + " | "
-                + (f"{busiest}m{flag}" if busiest is not None else "n/a") + " |")
+                + (f"{busiest}m{flag}" if busiest is not None else "n/a") + f" | {restarted or ''} |")
         out.append("")
     (DIR / "per_pod.md").write_text("\n".join(out) + "\n")
     print("\n".join(out))
