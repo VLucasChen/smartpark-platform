@@ -185,7 +185,8 @@ answers 404; `/readyz` works.
 
 ## Status and limitations
 
-- **The model was supplied, not trained here.** The YOLO weights and the camera images were provided to me and are not in this repository. The work here is everything around the model. The input size and
+- **The model was supplied, not trained here.** The YOLO weights and the camera images were provided to me
+  and are not in this repository. The work here is everything around the model. The input size and
   confidence threshold were chosen by agreement across resolutions, without labels, so detection accuracy has not been
   measured against ground truth.
 - **Only one pod's capacity is measured.** The in-cluster runs at two, four and eight pods started above the service
