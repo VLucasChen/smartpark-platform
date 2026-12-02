@@ -8,6 +8,6 @@ ultralytics==8.4.153
 pillow==12.3.0
 # ultralytics monkey-patches PIL.Image.open to register a HEIF opener, which imports
 # pi_heif unconditionally -- without it every Image.open() raises ModuleNotFoundError.
-pi_heif==1.1.0
+pi_heif==1.4.0
 matplotlib==3.11.2
-numpy==2.5.2
+numpy==2.5.5
