@@ -187,10 +187,10 @@ answers 404; `/readyz` works.
 ## Status and limitations
 
 - **The model does not work on a car park it has not seen.** The YOLO weights and the camera images were provided to
-  me, are not in this repository, and the work here is everything around the model. On 293 labelled images of
-  different car parks (ACPDS) it matched 1.3% of 11,236 spaces and would have reported about 0 free spaces where
-  there were 20 ([EVALUATION.md](docs/EVALUATION.md)). Its counts are only meaningful on cameras like its training
-  data, and a new site needs its own labelled images and retraining.
+  me, are not in this repository, and the work here is everything around the model. On two labelled datasets from
+  other car parks (ACPDS and CNR-EXT, about 21,000 spaces) it found 1 to 2% of the spaces and would have reported
+  about 1 free space where there were 16 to 20 ([EVALUATION.md](docs/EVALUATION.md)). Its counts are only meaningful
+  on its training cameras, and a new site needs its own labelled images and retraining.
 - **Only one pod's capacity is measured.** The in-cluster runs at two, four and eight pods started above the service
   level, and the four and eight pod runs had pods restart. Finding their capacity needs a run that starts lower, and a
   fix for the restarts has not been tried.

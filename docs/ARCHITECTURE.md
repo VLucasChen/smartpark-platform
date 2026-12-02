@@ -117,6 +117,6 @@ The in-cluster benchmark ([EXPERIMENTS.md](EXPERIMENTS.md)) found two things wor
 neither: a cache shared across replicas, because about half of each pod's CPU went on detector work its
 neighbours repeat; and a liveness probe that survives saturation, because pods restarted under overload.
 A run that starts below 200 users per pod, to find the real capacity at two, four and eight pods.
-A detector that transfers: on car parks it has not seen, the model matched 1.3% of labelled spaces
+A detector that transfers: on two datasets of car parks it has not seen, the model found 1 to 2% of labelled spaces
 ([EVALUATION.md](EVALUATION.md)), so a new site needs labelled images and retraining. A
 layer-7 balancer: the Ingress manifest is included, but its backend never became healthy.
