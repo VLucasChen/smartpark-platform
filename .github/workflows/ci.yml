@@ -21,6 +21,18 @@ jobs:
       - name: Tests (fake detector, no torch, no weights)
         run: pytest -q
 
+  dependencies:
+    # Known vulnerabilities in the pinned packages. --no-deps checks exactly the versions in the files without
+    # resolving torch and the rest of the model's dependency tree.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pip-audit==2.9.0
+      - run: pip-audit --no-deps --disable-pip -r requirements.txt -r requirements-dev.txt -r requirements-demo.txt
+
   benchmark-data:
     # The committed Locust output has to pass the same gate that approved it: one run per file,
     # no time gaps, failures that are real HTTP responses, and four points that do not overlap.

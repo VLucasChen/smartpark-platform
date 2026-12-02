@@ -5,8 +5,11 @@ bounding box. Matching is one-to-one, greedy by IoU, highest first, above an IoU
 
 The default threshold, 0.40, is the one the service runs with. See docs/EVALUATION.md.
 
-Usage: python scripts/acpds_score.py ACPDS_DIR PRED_JSON [CONF] [IOU]
+With CSV_OUT it also writes one row per image, which is what results/evaluation/ holds.
+
+Usage: python scripts/acpds_score.py ACPDS_DIR PRED_JSON [CONF] [IOU] [CSV_OUT]
 """
+import csv
 import json
 import statistics as st
 import sys
@@ -15,6 +18,8 @@ from pathlib import Path
 data_dir, pred_path = Path(sys.argv[1]), Path(sys.argv[2])
 conf = float(sys.argv[3]) if len(sys.argv) > 3 else 0.40
 iou_thr = float(sys.argv[4]) if len(sys.argv) > 4 else 0.3
+csv_out = Path(sys.argv[5]) if len(sys.argv) > 5 else None
+rows = []
 ann = json.loads((data_dir / "annotations.json").read_text())
 P = json.loads(pred_path.read_text())
 
@@ -40,6 +45,7 @@ for split in ann.values():
         pairs = sorted(((iou(g[0], p["xyxy"]), gi, pi) for gi, g in enumerate(gt) for pi, p in enumerate(pr)),
                        reverse=True)
         used_g, used_p = set(), set()
+        correct = 0
         for v, gi, pi in pairs:
             if v < iou_thr:
                 break
@@ -52,6 +58,7 @@ for split in ann.values():
             fn += g_occ and not p_occ
             fp += (not g_occ) and p_occ
             tn += (not g_occ) and not p_occ
+            correct += g_occ == p_occ
         missed += len(gt) - len(used_g)
         missed_occ += sum(1 for gi, g in enumerate(gt) if gi not in used_g and g[1])
         extra += len(pr) - len(used_p)
@@ -62,6 +69,8 @@ for split in ann.values():
         free_abs.append(abs(pred_free - true_free))
         if true_free:
             free_rel.append(abs(pred_free - true_free) / true_free)
+        rows.append({"image": f, "spaces": len(gt), "occupied": sum(1 for _, o in gt if o), "true_free": true_free,
+                     "boxes": len(pr), "matched": len(used_g), "matched_correct": correct, "reported_free": pred_free})
 
 matched = tp + fp + fn + tn
 
@@ -81,3 +90,10 @@ print(f"  free count per image: MAE {st.mean(free_abs):.1f}  median abs {st.medi
       f"mean signed {st.mean(free_err):+.1f}  mean relative {100 * st.mean(free_rel):.0f}%")
 n_boxes = [sum(1 for p in v if p["conf"] >= conf) for v in P["pred"].values()]
 print(f"  boxes per image {st.mean(n_boxes):.2f}; images with no box {n_boxes.count(0)} of {len(n_boxes)}")
+
+if csv_out:
+    with csv_out.open("w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    print(f"  wrote {len(rows)} rows to {csv_out}")

@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://smartpark-demo-839212554526.australia-southeast1.run.app/"><b>Live demo</b></a> ·
+  <a href="https://smartpark-demo-839212554526.australia-southeast1.run.app/"><b>Live demo (stand-in detector)</b></a> ·
   <a href="#run-it-in-two-minutes"><b>Run it</b></a> ·
   <a href="https://vlucaschen.github.io/smartpark-platform/"><b>Project page</b></a> ·
   <a href="docs/ARCHITECTURE.md"><b>Architecture</b></a> ·
@@ -189,7 +189,7 @@ answers 404; `/readyz` works.
 - **The model does not work on a car park it has not seen.** The YOLO weights and the camera images were provided to
   me, are not in this repository, and the work here is everything around the model. On two labelled datasets from
   other car parks (ACPDS and CNR-EXT, about 21,000 spaces) it found 1 to 2% of the spaces and would have reported
-  about 1 free space where there were 16 to 20 ([EVALUATION.md](docs/EVALUATION.md)). Its counts are only meaningful
+  0.2 to 1.0 free spaces per image where there were 16 to 20 ([EVALUATION.md](docs/EVALUATION.md)). Its counts are only meaningful
   on its training cameras, and a new site needs its own labelled images and retraining.
 - **Only one pod's capacity is measured.** The in-cluster runs at two, four and eight pods started above the service
   level, and the four and eight pod runs had pods restart. Finding their capacity needs a run that starts lower, and a
