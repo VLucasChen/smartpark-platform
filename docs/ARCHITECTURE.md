@@ -78,9 +78,9 @@ operations data. The API reference is at `/reference`.
 
 ## What the benchmark does and does not show
 
-The numbers below are from the first benchmark, with load from a laptop. An in-cluster second run
-([EXPERIMENTS.md](EXPERIMENTS.md)) put one pod's service-level capacity nearer 200 users than 330 and found pods
-restarting at four and eight pods.
+The numbers below are from the first benchmark, with load from a laptop. Later runs with the load generated
+in the cluster ([EXPERIMENTS.md](EXPERIMENTS.md)) replace them: 200, 300, 700 and 1,000 users at the service
+level for 1, 2, 4 and 8 pods, after finding and fixing the liveness probe that restarted saturated pods.
 
 One pod met the service level (failures at most 1%, average at most 4 s) up to 330 users at
 141 req/s and 456 ms, and broke at 360. Two, four and eight pods passed 360 users, but a probe with
