@@ -3,7 +3,7 @@
 -r requirements-demo.txt
 pytest==8.4.2
 # Required by pytest.ini (asyncio_mode = auto) for the async service-layer tests.
-pytest-asyncio==0.25.3
-pyyaml==6.0.3
-locust==2.42.6
-ruff==0.14.2
+pytest-asyncio==0.26.0
+pyyaml==6.0.4
+locust==2.47.0
+ruff==0.17.6
