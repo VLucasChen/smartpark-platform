@@ -1,7 +1,7 @@
 # Test, lint and load-test tooling on top of the light runtime. The suite runs against the fake
 # detector, so none of this pulls in torch. For the real model: requirements.txt + CPU torch.
 -r requirements-demo.txt
-pytest==8.4.2
+pytest==9.0.3
 # Required by pytest.ini (asyncio_mode = auto) for the async service-layer tests.
 pytest-asyncio==0.26.0
 pyyaml==6.0.4
