@@ -1,9 +1,10 @@
 # Minor and patch updates only: a major version changes behaviour that the tests do not cover, so it is upgraded by hand.
 #
-# ultralytics is never updated automatically. The measured inference time, the thread-count fix and the benchmarks in
-# results/ were taken on the pinned version, so an upgrade needs a fresh measurement first. torch and torchvision are
-# installed by the Dockerfile, not from a requirements file, and are pinned by hand for the same reason. The Python base
-# image stays on 3.12 because the Dockerfile hardcodes that version's site-packages path.
+# ultralytics, the serving stack (fastapi, uvicorn, pydantic, pydantic-settings, httpx) and the load generator (locust)
+# are never updated automatically. The measured inference time, the thread-count fix and every benchmark in results/
+# were taken on the pinned versions, so an upgrade needs a fresh measurement first. torch and torchvision are installed
+# by the Dockerfile, not from a requirements file, and are pinned by hand for the same reason. The Python base image
+# stays on 3.12 because the Dockerfile hardcodes that version's site-packages path.
 version: 2
 updates:
   - package-ecosystem: pip
@@ -12,6 +13,12 @@ updates:
     groups: { python: { patterns: ["*"] } }
     ignore:
       - dependency-name: ultralytics
+      - dependency-name: fastapi
+      - dependency-name: uvicorn
+      - dependency-name: pydantic
+      - dependency-name: pydantic-settings
+      - dependency-name: httpx
+      - dependency-name: locust
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
