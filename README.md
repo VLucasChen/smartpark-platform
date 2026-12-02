@@ -12,6 +12,7 @@
   <a href="docs/ARCHITECTURE.md"><b>Architecture</b></a> ·
   <a href="#load-testing"><b>Load testing</b></a> ·
   <a href="docs/DECISIONS.md"><b>Decisions</b></a> ·
+  <a href="docs/EVALUATION.md"><b>Accuracy</b></a> ·
   <a href="docs/POSTMORTEMS.md"><b>Postmortems</b></a> ·
   <a href="docs/DEBUGGING.md"><b>Debugging</b></a>
 </p>
@@ -185,10 +186,11 @@ answers 404; `/readyz` works.
 
 ## Status and limitations
 
-- **The model was supplied, not trained here.** The YOLO weights and the camera images were provided to me
-  and are not in this repository. The work here is everything around the model. The input size and
-  confidence threshold were chosen by agreement across resolutions, without labels, so detection accuracy has not been
-  measured against ground truth.
+- **The model does not work on a car park it has not seen.** The YOLO weights and the camera images were provided to
+  me, are not in this repository, and the work here is everything around the model. On 293 labelled images of
+  different car parks (ACPDS) it matched 1.3% of 11,236 spaces and would have reported about 0 free spaces where
+  there were 20 ([EVALUATION.md](docs/EVALUATION.md)). Its counts are only meaningful on cameras like its training
+  data, and a new site needs its own labelled images and retraining.
 - **Only one pod's capacity is measured.** The in-cluster runs at two, four and eight pods started above the service
   level, and the four and eight pod runs had pods restart. Finding their capacity needs a run that starts lower, and a
   fix for the restarts has not been tried.
@@ -199,8 +201,8 @@ answers 404; `/readyz` works.
 - The frame cache behind `/api/annotate-carpark` was added after the laptop benchmark, so that run does not include it.
 
 The camera frames shown are from the PKLot dataset (Almeida et al., 2015). The training notebook I was given builds the
-model from PKLot, and I have not checked whether the frames shown were in its training split, so the detections pictured
-are not evidence of how it generalises.
+model from PKLot with a random, unseeded split, so the detections pictured may be on frames it was trained on and are
+not evidence of how it generalises; the evaluation above is.
 
 ## Contact
 

@@ -25,3 +25,16 @@ To bring an existing resource under Terraform instead, import it first, for exam
 `terraform import google_storage_bucket.assets <project>-smartpark-assets`.
 
 CI runs `fmt -check`, `init -backend=false` and `validate`. It cannot plan or apply, because it has no credentials.
+
+## Tested
+
+Applied and destroyed once on 2 December 2026 with Terraform 1.17.2 and the google provider 6.x, beside the existing
+deployment (`name = "smartpark-tf"`), from one script that ran `destroy` however `apply` ended:
+
+- `apply` created all 8 resources in about 10 minutes: 8.5 for the cluster, 1.5 for the node pool.
+- The cluster was `RUNNING` with the outputs above.
+- `destroy` removed all 8 in about 7.5 minutes. Afterwards no cluster, instance, disk, forwarding rule or address was
+  left in the project, the four APIs stayed enabled (`disable_on_destroy = false`), and the bucket and repository
+  listings showed only what existed before.
+
+The cluster existed for under 20 minutes. Only the main pool was tested; `loadgen_nodes` has not been applied.
