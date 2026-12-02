@@ -4,7 +4,8 @@
 # are never updated automatically. The measured inference time, the thread-count fix and every benchmark in results/
 # were taken on the pinned versions, so an upgrade needs a fresh measurement first. torch and torchvision are installed
 # by the Dockerfile, not from a requirements file, and are pinned by hand for the same reason. The Python base image
-# stays on 3.12 because the Dockerfile hardcodes that version's site-packages path.
+# stays on 3.12 because the Dockerfile hardcodes that version's site-packages path. pytest and pytest-asyncio are bumped
+# by hand as a pair, because each pytest-asyncio release caps the pytest version.
 version: 2
 updates:
   - package-ecosystem: pip
@@ -19,6 +20,8 @@ updates:
       - dependency-name: pydantic-settings
       - dependency-name: httpx
       - dependency-name: locust
+      - dependency-name: pytest
+      - dependency-name: pytest-asyncio
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
