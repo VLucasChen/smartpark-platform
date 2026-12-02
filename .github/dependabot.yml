@@ -1,0 +1,39 @@
+# Minor and patch updates only: a major version changes behaviour that the tests do not cover, so it is upgraded by hand.
+#
+# ultralytics is never updated automatically. The measured inference time, the thread-count fix and the benchmarks in
+# results/ were taken on the pinned version, so an upgrade needs a fresh measurement first. torch and torchvision are
+# installed by the Dockerfile, not from a requirements file, and are pinned by hand for the same reason. The Python base
+# image stays on 3.12 because the Dockerfile hardcodes that version's site-packages path.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule: { interval: weekly }
+    groups: { python: { patterns: ["*"] } }
+    ignore:
+      - dependency-name: ultralytics
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: monthly }
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+  - package-ecosystem: docker
+    directory: /deploy/demo
+    schedule: { interval: monthly }
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups: { actions: { patterns: ["*"] } }
+  # CI can only validate the Terraform, not plan or apply it, so a provider bump is checked by hand before it is merged.
+  - package-ecosystem: terraform
+    directory: /terraform
+    schedule: { interval: monthly }
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
