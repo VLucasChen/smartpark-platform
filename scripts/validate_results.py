@@ -21,6 +21,16 @@ STEP_SECONDS = float(os.getenv("STEP_SECONDS", "40"))
 THINK_MEAN = (float(os.getenv("THINK_MIN", "1")) + float(os.getenv("THINK_MAX", "3"))) / 2
 
 
+def failure_kind(error):
+    """'shed' for 503, 'http' for any other status the service sent, 'transport' for no response."""
+    m = re.search(r"HTTP (\d+)", error)
+    if m and m.group(1) == "503":
+        return "shed"
+    if m and m.group(1) != "0":
+        return "http"
+    return "transport"
+
+
 def rows_of(path):
     with open(path) as fh:
         return [r for r in csv.DictReader(fh) if r["Name"] == "Aggregated"]
@@ -48,18 +58,27 @@ def check(path):
         if ts[i] - ts[i - 1] > 3 * STEP_SECONDS:
             bad.append(f"gap of {ts[i] - ts[i - 1]:.0f}s at row {i}: the run was interrupted")
 
-    # 3. Failures must be the service shedding, not the client or the network failing to reach
-    #    it. HTTP 0, resets and OSError mean no HTTP response was received at all.
+    # 3. Failures must be the service answering, not the client or the network failing to reach
+    #    it. 503 is load shedding. Any other status (502, 504, 500) is an HTTP response from the
+    #    service: an error, but one it made. HTTP 0, resets and OSError mean no HTTP response was
+    #    received at all; only those are transport failures.
     pods = re.search(r"_(\d+)_stats_history", path).group(1)
     fpath = os.path.join(os.path.dirname(path), os.path.basename(path).replace("_stats_history", "_failures"))
-    shed = other = 0
+    shed = other = http_errors = 0
     first_transport_ts = None
+    has_first_seen = False
     if os.path.exists(fpath):
         with open(fpath) as fh:
-            for r in csv.DictReader(fh):
+            reader = csv.DictReader(fh)
+            has_first_seen = "First Seen" in (reader.fieldnames or [])
+            for r in reader:
                 n = int(r.get("Occurrences") or 0)
-                if "503" in (r.get("Error") or ""):
+                kind = failure_kind(r.get("Error") or "")
+                if kind == "shed":
                     shed += n
+                    continue
+                if kind == "http":
+                    http_errors += n
                     continue
                 other += n
                 # "First Seen" is the only per-error-type timing Locust records, so the start of
@@ -86,11 +105,18 @@ def check(path):
         bad.append(f"{other} failures were not HTTP responses ({other / total * 100:.2f}% of "
                    f"requests, first at {first_bad} users): a run that fails this way is not "
                    f"measuring the service")
+    elif other and not has_first_seen:
+        # Newer Locust versions do not record when an error was first seen, so the positional
+        # half of the rule cannot run. Say so instead of reporting a check that did not happen.
+        notes.append(f"{pods} pod(s): WARNING - {other} transport-layer failures "
+                     f"({other / total * 100:.2f}%), under the 0.5% limit; where in the ramp they "
+                     f"started is not recorded by this Locust version, so only the share was checked.")
     elif other:
         notes.append(f"{pods} pod(s): WARNING - {other} transport-layer failures "
                      f"({other / total * 100:.2f}%), confined to the top of the ramp (from "
                      f"{first_bad} users). Counted in the failure rate, excluded from shed.")
-    notes.append(f"{pods} pod(s): {shed} shed (503), {other} client/network")
+    notes.append(f"{pods} pod(s): {shed} shed (503), {http_errors} other HTTP errors from the service, "
+                 f"{other} with no HTTP response")
 
     # 4. Was the service the limit, or the load generator? A closed-loop user issues at most
     #    1/(think + latency) requests per second, so the offered load has its own ceiling.

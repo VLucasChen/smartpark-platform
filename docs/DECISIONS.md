@@ -165,7 +165,7 @@ still evidence; a single number the evidence cannot distinguish is not claimed a
 | **Defect 1** | `/readyz` returned 200 whenever a boolean flag set at startup was true, so a pod whose model had since died stayed in rotation. It now runs a real forward pass |
 | **Defect 2** | The first deep version awaited the inference. Under overload (99 car parks, 30 users, one pod, on the build that still had the thread defect below, and not repeated since) that exceeded the kubelet's 3 s timeout **16 times in 99 s** and marked a healthy but busy pod NotReady, which with one replica empties the Service entirely. The probe now answers from the last verdict and refreshes in the background; the same overload produced **0** probe failures |
 | Cache of 30 s | A forward pass costs 500 to 900 ms and the probe fires every 5 s, so probing every time would spend 10 to 18 % of a pod's capacity proving it has capacity. At 30 s that is 2 to 3 %. The cost is detection latency for a dead model |
-| Why `/healthz` stays shallow | A deep liveness check restarts a merely slow pod. Evidence: during the overload that failed readiness 16 times, liveness never failed once. That was one pod at 30 users; the in-cluster runs at four and eight pods under far heavier load did see pods restart, cause unconfirmed ([EXPERIMENTS.md](EXPERIMENTS.md)) |
+| Why `/healthz` stays shallow | A deep liveness check restarts a merely slow pod. Evidence: during the overload that failed readiness 16 times, liveness never failed once. That was one pod at 30 users. Under far heavier load at four pods, even the shallow probe timed out and restarted saturated pods, so its window was widened to 10 s and six failures ([EXPERIMENTS.md](EXPERIMENTS.md), section 4) |
 
 ### `request_timeout_seconds: 60`
 
@@ -249,9 +249,12 @@ is the most transferable finding in the project.
 cycle (trigger at 45 s, Ready at 90 s, scale-down at 135 s). Anything from about 200 to 600 s
 satisfies that, so this is a plateau.
 
-Probe intervals: liveness every 15 s with three failures, so 45 s before declaring death, and
-readiness every 5 s. The asymmetry is deliberate, because a false readiness failure only removes
-traffic while a false liveness failure restarts the process.
+Probe intervals: liveness every 15 s with a 10 s timeout and six failures, so 90 s before declaring
+death, and readiness every 5 s with a 3 s timeout and three failures. The asymmetry is deliberate,
+because a false readiness failure only removes traffic while a false liveness failure restarts the
+process. The liveness probe was 3 s and three failures until an experiment showed it restarting
+saturated pods: two restarts in one overload run at four pods, none with the longer window under the
+same load ([EXPERIMENTS.md](EXPERIMENTS.md), section 4).
 
 Two defects in this area were found by reading the code rather than by measurement. `/api/ops/requests`
 reported `count` as the requested limit rather than the number of records returned, so an empty

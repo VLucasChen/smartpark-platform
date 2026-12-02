@@ -1,0 +1,1 @@
+pods=4 start=200 step=100 max=800 step_seconds=120 liveness_timeout=10 liveness_failures=6 image=v13

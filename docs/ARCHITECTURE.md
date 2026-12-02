@@ -101,22 +101,22 @@ four above 240 users from the laptop; with the load generated in the cluster thi
 
 ## Where the design is weak
 
-Each row names a weakness, the evidence for it, and what it would take to fix. None of these is fixed.
+Each row names a weakness, the evidence for it, and what it would take to fix. One has been fixed and is kept
+here with its evidence; the rest are open.
 
 | Weakness | Evidence | Fix, and its cost |
 |---|---|---|
-| Caches are per pod, so every pod runs the detector on the same car parks | About 130 to 225 images per pod per 120 s step whether it ran alone or as one of four; at 352 ms per image that is roughly 40% to 65% of a pod's CPU ([EXPERIMENTS.md](EXPERIMENTS.md), section 2). Not isolated by removing the duplication | A cache shared across pods, either a store such as Redis (a service to run and pay for) or pods asking each other over the headless Service they already use (more code, more failure modes) |
-| A saturated pod can be restarted | At four and eight pods under overload, pod uptimes reset and clients saw 502s and refused connections. Memory stayed under 70% of its limit and CPU sat at the limit, so the leading hypothesis is a liveness probe (3 s timeout, three failures) starved by a saturated event loop. The cluster's events were lost, so this is not confirmed | A more tolerant liveness probe, or cheaper rejection of overload. Neither has been tried, so it is not known to help |
+| Caches are per pod, so every pod runs the detector on the same car parks | About 130 to 230 images per pod per 120 s step whether it ran alone or as one of four; at 352 ms per image that is roughly 40% to 65% of a pod's CPU ([EXPERIMENTS.md](EXPERIMENTS.md), section 2). Not isolated by removing the duplication | A cache shared across pods, either a store such as Redis (a service to run and pay for) or pods asking each other over the headless Service they already use (more code, more failure modes) |
+| **Fixed:** a saturated pod was restarted | At four and eight pods under overload, pod uptimes reset. A controlled rerun kept the events: with a 3 s, three-failure liveness probe the kubelet killed two of four pods for `failed liveness probe`, and they exited cleanly ([EXPERIMENTS.md](EXPERIMENTS.md), section 4) | Done: a 10 s, six-failure probe, under which the same load restarted none, at four pods or eight. The cost is 90 s instead of 45 s to restart a pod that is truly hung |
+| Capacity per pod falls as pods are added | 200 users on one pod, 125 per pod on eight ([EXPERIMENTS.md](EXPERIMENTS.md), section 1), consistent with the duplicated detector work above | The shared cache above |
 | The layer-4 load balancer balances connections, not requests | Per-pod request counts differed by a factor of two at four pods (9515 against 4670 requests in one step) | A layer-7 balancer. The Ingress manifest is in `k8s/`, but its backend never became healthy |
 | One cluster in one zone | By construction | A regional cluster, at a higher price |
-| The cameras are simulated and local to each pod | By construction: a pod reads its own frames, so the network path to a real camera, and its failure modes beyond the 502, are not exercised | Real camera endpoints |
+| The cameras are simulated and local to each pod | A pod fetches its own frames over HTTP, so under overload it cannot answer its own camera within 5 s and returns 502s: 381 of them in one four-pod overload run. The network path to a real camera, and its failure modes, are not exercised | Real camera endpoints, or serving the simulated frames from outside the pod |
 
 ## Next
 
-The in-cluster benchmark ([EXPERIMENTS.md](EXPERIMENTS.md)) found two things worth testing next, and tried
-neither: a cache shared across replicas, because about half of each pod's CPU went on detector work its
-neighbours repeat; and a liveness probe that survives saturation, because pods restarted under overload.
-A run that starts below 200 users per pod, to find the real capacity at two, four and eight pods.
+A cache shared across replicas, because about half of each pod's CPU goes on detector work its neighbours
+repeat and capacity per pod falls as pods are added ([EXPERIMENTS.md](EXPERIMENTS.md)); it has not been tried.
 A detector that transfers: on two datasets of car parks it has not seen, the model found 1 to 2% of labelled spaces
 ([EVALUATION.md](EVALUATION.md)), so a new site needs labelled images and retraining. A
 layer-7 balancer: the Ingress manifest is included, but its backend never became healthy.

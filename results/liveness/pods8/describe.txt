@@ -1,0 +1,900 @@
+Name:             smartpark-api-86f65697b5-2kx2w
+Namespace:        default
+Priority:         0
+Service Account:  default
+Node:             gke-smartpark-tf-main-1173ea72-2l5z/10.152.15.234
+Start Time:       Wed, 02 Dec 2026 23:14:32 +1100
+Labels:           app=smartpark
+                  pod-template-hash=86f65697b5
+                  topology.kubernetes.io/region=australia-southeast1
+                  topology.kubernetes.io/zone=australia-southeast1-a
+Annotations:      cloud.google.com/cluster_autoscaler_unhelpable_since: 2026-12-02T12:14:31+0000
+                  cloud.google.com/cluster_autoscaler_unhelpable_until: Inf
+                  kubectl.kubernetes.io/restartedAt: 2026-12-02T23:09:30+11:00
+Status:           Running
+IP:               10.0.4.9
+IPs:
+  IP:           10.0.4.9
+Controlled By:  ReplicaSet/smartpark-api-86f65697b5
+Init Containers:
+  fetch-assets:
+    Container ID:  containerd://d017496c0cf6ffd3dc975c3d8a3a9b842ff528dda4de61de071d9bbd52dc5591
+    Image:         curlimages/curl:8.11.1
+    Image ID:      docker.io/curlimages/curl@sha256:c1fe1679c34d9784c1b0d1e5f62ac0a79fca01fb6377cdd33e90473c6f9f9a69
+    Port:          <none>
+    Host Port:     <none>
+    Command:
+      /bin/sh
+      -ec
+    Args:
+      echo "fetching $ASSETS_BASE_URL/$MODEL_OBJECT"
+      curl -fsSL --retry 5 --retry-delay 3 -o /models/model.pt "$ASSETS_BASE_URL/$MODEL_OBJECT"
+      echo "fetching $ASSETS_BASE_URL/$IMAGES_OBJECT"
+      curl -fsSL --retry 5 --retry-delay 3 "$ASSETS_BASE_URL/$IMAGES_OBJECT" | tar -xz -C /data
+      echo "model: $(du -h /models/model.pt | cut -f1), images: $(ls /data/images | wc -l)"
+      
+    State:          Terminated
+      Reason:       Completed
+      Exit Code:    0
+      Started:      Wed, 02 Dec 2026 23:14:33 +1100
+      Finished:     Wed, 02 Dec 2026 23:14:39 +1100
+    Ready:          True
+    Restart Count:  0
+    Limits:
+      cpu:     500m
+      memory:  128Mi
+    Requests:
+      cpu:     500m
+      memory:  128Mi
+    Environment Variables from:
+      smartpark-config  ConfigMap  Optional: false
+    Environment:        <none>
+    Mounts:
+      /data from data (rw)
+      /models from models (rw)
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-pbjb9 (ro)
+Containers:
+  api:
+    Container ID:    containerd://22338927374f1cf52052fa12b467f7973c63f50f053be006eb741e1b698ff938
+    Image:           australia-southeast1-docker.pkg.dev/PROJECT_ID/smartpark/smartpark-api:v13
+    Image ID:        australia-southeast1-docker.pkg.dev/PROJECT_ID/smartpark/smartpark-api@sha256:a903a81ef03354be8d486b69c2374c89b21aea9c301430e539bc8b3360260a93
+    Port:            8000/TCP (http)
+    Host Port:       0/TCP (http)
+    SeccompProfile:  RuntimeDefault
+    State:           Running
+      Started:       Wed, 02 Dec 2026 23:14:41 +1100
+    Ready:           True
+    Restart Count:   0
+    Limits:
+      cpu:     1
+      memory:  1536Mi
+    Requests:
+      cpu:      1
+      memory:   1536Mi
+    Liveness:   http-get http://:http/healthz delay=0s timeout=10s period=15s #success=1 #failure=6
+    Readiness:  http-get http://:http/readyz delay=0s timeout=3s period=5s #success=1 #failure=3
+    Startup:    http-get http://:http/readyz delay=0s timeout=1s period=5s #success=1 #failure=36
+    Environment Variables from:
+      smartpark-config  ConfigMap  Optional: false
+    Environment:
+      SMARTPARK_MODEL_PATH:  /models/model.pt
+      SMARTPARK_IMAGES_DIR:  /data/images
+    Mounts:
+      /data from data (ro)
+      /models from models (ro)
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-pbjb9 (ro)
+Conditions:
+  Type                        Status
+  PodReadyToStartContainers   True 
+  Initialized                 True 
+  Ready                       True 
+  ContainersReady             True 
+  PodScheduled                True 
+Volumes:
+  models:
+    Type:       EmptyDir (a temporary directory that shares a pod's lifetime)
+    Medium:     
+    SizeLimit:  <unset>
+  data:
+    Type:       EmptyDir (a temporary directory that shares a pod's lifetime)
+    Medium:     
+    SizeLimit:  <unset>
+  kube-api-access-pbjb9:
+    Type:                    Projected (a volume that contains injected data from multiple sources)
+    TokenExpirationSeconds:  3607
+    ConfigMapName:           kube-root-ca.crt
+    Optional:                false
+    DownwardAPI:             true
+QoS Class:                   Guaranteed
+Node-Selectors:              <none>
+Tolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s
+                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s
+
+
+Name:             smartpark-api-86f65697b5-6k6wp
+Namespace:        default
+Priority:         0
+Service Account:  default
+Node:             gke-smartpark-tf-main-1173ea72-81gm/10.152.15.232
+Start Time:       Wed, 02 Dec 2026 23:09:32 +1100
+Labels:           app=smartpark
+                  pod-template-hash=86f65697b5
+                  topology.kubernetes.io/region=australia-southeast1
+                  topology.kubernetes.io/zone=australia-southeast1-a
+Annotations:      kubectl.kubernetes.io/restartedAt: 2026-12-02T23:09:30+11:00
+Status:           Running
+IP:               10.0.2.16
+IPs:
+  IP:           10.0.2.16
+Controlled By:  ReplicaSet/smartpark-api-86f65697b5
+Init Containers:
+  fetch-assets:
+    Container ID:  containerd://5239fcc6d36ff6ba79bc828cd1ff210e01231bd760bdaa452e33def7f19fe1bb
+    Image:         curlimages/curl:8.11.1
+    Image ID:      docker.io/curlimages/curl@sha256:c1fe1679c34d9784c1b0d1e5f62ac0a79fca01fb6377cdd33e90473c6f9f9a69
+    Port:          <none>
+    Host Port:     <none>
+    Command:
+      /bin/sh
+      -ec
+    Args:
+      echo "fetching $ASSETS_BASE_URL/$MODEL_OBJECT"
+      curl -fsSL --retry 5 --retry-delay 3 -o /models/model.pt "$ASSETS_BASE_URL/$MODEL_OBJECT"
+      echo "fetching $ASSETS_BASE_URL/$IMAGES_OBJECT"
+      curl -fsSL --retry 5 --retry-delay 3 "$ASSETS_BASE_URL/$IMAGES_OBJECT" | tar -xz -C /data
+      echo "model: $(du -h /models/model.pt | cut -f1), images: $(ls /data/images | wc -l)"
+      
+    State:          Terminated
+      Reason:       Completed
+      Exit Code:    0
+      Started:      Wed, 02 Dec 2026 23:09:41 +1100
+      Finished:     Wed, 02 Dec 2026 23:10:09 +1100
+    Ready:          True
+    Restart Count:  0
+    Limits:
+      cpu:     500m
+      memory:  128Mi
+    Requests:
+      cpu:     500m
+      memory:  128Mi
+    Environment Variables from:
+      smartpark-config  ConfigMap  Optional: false
+    Environment:        <none>
+    Mounts:
+      /data from data (rw)
+      /models from models (rw)
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-mkq2h (ro)
+Containers:
+  api:
+    Container ID:    containerd://3d7de4a2a7b1d20906c8a146de90b0ed7b12b823915c7a02781a2c002ec17ee8
+    Image:           australia-southeast1-docker.pkg.dev/PROJECT_ID/smartpark/smartpark-api:v13
+    Image ID:        australia-southeast1-docker.pkg.dev/PROJECT_ID/smartpark/smartpark-api@sha256:a903a81ef03354be8d486b69c2374c89b21aea9c301430e539bc8b3360260a93
+    Port:            8000/TCP (http)
+    Host Port:       0/TCP (http)
+    SeccompProfile:  RuntimeDefault
+    State:           Running
+      Started:       Wed, 02 Dec 2026 23:10:36 +1100
+    Ready:           True
+    Restart Count:   0
+    Limits:
+      cpu:     1
+      memory:  1536Mi
+    Requests:
+      cpu:      1
+      memory:   1536Mi
+    Liveness:   http-get http://:http/healthz delay=0s timeout=10s period=15s #success=1 #failure=6
+    Readiness:  http-get http://:http/readyz delay=0s timeout=3s period=5s #success=1 #failure=3
+    Startup:    http-get http://:http/readyz delay=0s timeout=1s period=5s #success=1 #failure=36
+    Environment Variables from:
+      smartpark-config  ConfigMap  Optional: false
+    Environment:
+      SMARTPARK_MODEL_PATH:  /models/model.pt
+      SMARTPARK_IMAGES_DIR:  /data/images
+    Mounts:
+      /data from data (ro)
+      /models from models (ro)
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-mkq2h (ro)
+Conditions:
+  Type                        Status
+  PodReadyToStartContainers   True 
+  Initialized                 True 
+  Ready                       True 
+  ContainersReady             True 
+  PodScheduled                True 
+Volumes:
+  models:
+    Type:       EmptyDir (a temporary directory that shares a pod's lifetime)
+    Medium:     
+    SizeLimit:  <unset>
+  data:
+    Type:       EmptyDir (a temporary directory that shares a pod's lifetime)
+    Medium:     
+    SizeLimit:  <unset>
+  kube-api-access-mkq2h:
+    Type:                    Projected (a volume that contains injected data from multiple sources)
+    TokenExpirationSeconds:  3607
+    ConfigMapName:           kube-root-ca.crt
+    Optional:                false
+    DownwardAPI:             true
+QoS Class:                   Guaranteed
+Node-Selectors:              <none>
+Tolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s
+                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s
+
+
+Name:             smartpark-api-86f65697b5-dtw9f
+Namespace:        default
+Priority:         0
+Service Account:  default
+Node:             gke-smartpark-tf-main-1173ea72-2l5z/10.152.15.234
+Start Time:       Wed, 02 Dec 2026 23:12:52 +1100
+Labels:           app=smartpark
+                  pod-template-hash=86f65697b5
+                  topology.kubernetes.io/region=australia-southeast1
+                  topology.kubernetes.io/zone=australia-southeast1-a
+Annotations:      cloud.google.com/cluster_autoscaler_unhelpable_since: 2026-12-02T12:12:51+0000
+                  cloud.google.com/cluster_autoscaler_unhelpable_until: Inf
+                  kubectl.kubernetes.io/restartedAt: 2026-12-02T23:09:30+11:00
+Status:           Running
+IP:               10.0.4.8
+IPs:
+  IP:           10.0.4.8
+Controlled By:  ReplicaSet/smartpark-api-86f65697b5
+Init Containers:
+  fetch-assets:
+    Container ID:  containerd://46d312766eb6932e883c86390775fbe5fc20d5f7e35cbc76825091a766ebdc37
+    Image:         curlimages/curl:8.11.1
+    Image ID:      docker.io/curlimages/curl@sha256:c1fe1679c34d9784c1b0d1e5f62ac0a79fca01fb6377cdd33e90473c6f9f9a69
+    Port:          <none>
+    Host Port:     <none>
+    Command:
+      /bin/sh
+      -ec
+    Args:
+      echo "fetching $ASSETS_BASE_URL/$MODEL_OBJECT"
+      curl -fsSL --retry 5 --retry-delay 3 -o /models/model.pt "$ASSETS_BASE_URL/$MODEL_OBJECT"
+      echo "fetching $ASSETS_BASE_URL/$IMAGES_OBJECT"
+      curl -fsSL --retry 5 --retry-delay 3 "$ASSETS_BASE_URL/$IMAGES_OBJECT" | tar -xz -C /data
+      echo "model: $(du -h /models/model.pt | cut -f1), images: $(ls /data/images | wc -l)"
+      
+    State:          Terminated
+      Reason:       Completed
+      Exit Code:    0
+      Started:      Wed, 02 Dec 2026 23:12:53 +1100
+      Finished:     Wed, 02 Dec 2026 23:12:59 +1100
+    Ready:          True
+    Restart Count:  0
+    Limits:
+      cpu:     500m
+      memory:  128Mi
+    Requests:
+      cpu:     500m
+      memory:  128Mi
+    Environment Variables from:
+      smartpark-config  ConfigMap  Optional: false
+    Environment:        <none>
+    Mounts:
+      /data from data (rw)
+      /models from models (rw)
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-n5jhs (ro)
+Containers:
+  api:
+    Container ID:    containerd://b81b8b7351e184ec27e79a49d37cd9962034501710414230df58c3697210f8d9
+    Image:           australia-southeast1-docker.pkg.dev/PROJECT_ID/smartpark/smartpark-api:v13
+    Image ID:        australia-southeast1-docker.pkg.dev/PROJECT_ID/smartpark/smartpark-api@sha256:a903a81ef03354be8d486b69c2374c89b21aea9c301430e539bc8b3360260a93
+    Port:            8000/TCP (http)
+    Host Port:       0/TCP (http)
+    SeccompProfile:  RuntimeDefault
+    State:           Running
+      Started:       Wed, 02 Dec 2026 23:13:00 +1100
+    Ready:           True
+    Restart Count:   0
+    Limits:
+      cpu:     1
+      memory:  1536Mi
+    Requests:
+      cpu:      1
+      memory:   1536Mi
+    Liveness:   http-get http://:http/healthz delay=0s timeout=10s period=15s #success=1 #failure=6
+    Readiness:  http-get http://:http/readyz delay=0s timeout=3s period=5s #success=1 #failure=3
+    Startup:    http-get http://:http/readyz delay=0s timeout=1s period=5s #success=1 #failure=36
+    Environment Variables from:
+      smartpark-config  ConfigMap  Optional: false
+    Environment:
+      SMARTPARK_MODEL_PATH:  /models/model.pt
+      SMARTPARK_IMAGES_DIR:  /data/images
+    Mounts:
+      /data from data (ro)
+      /models from models (ro)
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-n5jhs (ro)
+Conditions:
+  Type                        Status
+  PodReadyToStartContainers   True 
+  Initialized                 True 
+  Ready                       True 
+  ContainersReady             True 
+  PodScheduled                True 
+Volumes:
+  models:
+    Type:       EmptyDir (a temporary directory that shares a pod's lifetime)
+    Medium:     
+    SizeLimit:  <unset>
+  data:
+    Type:       EmptyDir (a temporary directory that shares a pod's lifetime)
+    Medium:     
+    SizeLimit:  <unset>
+  kube-api-access-n5jhs:
+    Type:                    Projected (a volume that contains injected data from multiple sources)
+    TokenExpirationSeconds:  3607
+    ConfigMapName:           kube-root-ca.crt
+    Optional:                false
+    DownwardAPI:             true
+QoS Class:                   Guaranteed
+Node-Selectors:              <none>
+Tolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s
+                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s
+
+
+Name:             smartpark-api-86f65697b5-dzxwm
+Namespace:        default
+Priority:         0
+Service Account:  default
+Node:             gke-smartpark-tf-main-1173ea72-hzj1/10.152.15.233
+Start Time:       Wed, 02 Dec 2026 23:13:59 +1100
+Labels:           app=smartpark
+                  pod-template-hash=86f65697b5
+                  topology.kubernetes.io/region=australia-southeast1
+                  topology.kubernetes.io/zone=australia-southeast1-a
+Annotations:      cloud.google.com/cluster_autoscaler_unhelpable_since: 2026-12-02T12:13:58+0000
+                  cloud.google.com/cluster_autoscaler_unhelpable_until: Inf
+                  kubectl.kubernetes.io/restartedAt: 2026-12-02T23:09:30+11:00
+Status:           Running
+IP:               10.0.3.10
+IPs:
+  IP:           10.0.3.10
+Controlled By:  ReplicaSet/smartpark-api-86f65697b5
+Init Containers:
+  fetch-assets:
+    Container ID:  containerd://8e7579d29234b790dddc0a0e3f477ed977463051ea1f80b91eb68b92ea2ec5b4
+    Image:         curlimages/curl:8.11.1
+    Image ID:      docker.io/curlimages/curl@sha256:c1fe1679c34d9784c1b0d1e5f62ac0a79fca01fb6377cdd33e90473c6f9f9a69
+    Port:          <none>
+    Host Port:     <none>
+    Command:
+      /bin/sh
+      -ec
+    Args:
+      echo "fetching $ASSETS_BASE_URL/$MODEL_OBJECT"
+      curl -fsSL --retry 5 --retry-delay 3 -o /models/model.pt "$ASSETS_BASE_URL/$MODEL_OBJECT"
+      echo "fetching $ASSETS_BASE_URL/$IMAGES_OBJECT"
+      curl -fsSL --retry 5 --retry-delay 3 "$ASSETS_BASE_URL/$IMAGES_OBJECT" | tar -xz -C /data
+      echo "model: $(du -h /models/model.pt | cut -f1), images: $(ls /data/images | wc -l)"
+      
+    State:          Terminated
+      Reason:       Completed
+      Exit Code:    0
+      Started:      Wed, 02 Dec 2026 23:13:59 +1100
+      Finished:     Wed, 02 Dec 2026 23:14:07 +1100
+    Ready:          True
+    Restart Count:  0
+    Limits:
+      cpu:     500m
+      memory:  128Mi
+    Requests:
+      cpu:     500m
+      memory:  128Mi
+    Environment Variables from:
+      smartpark-config  ConfigMap  Optional: false
+    Environment:        <none>
+    Mounts:
+      /data from data (rw)
+      /models from models (rw)
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-rq9kf (ro)
+Containers:
+  api:
+    Container ID:    containerd://99bb6612dd133ff8bbfc0611b17ec2ae1f854d42c2a2f0e113a549d1009191b0
+    Image:           australia-southeast1-docker.pkg.dev/PROJECT_ID/smartpark/smartpark-api:v13
+    Image ID:        australia-southeast1-docker.pkg.dev/PROJECT_ID/smartpark/smartpark-api@sha256:a903a81ef03354be8d486b69c2374c89b21aea9c301430e539bc8b3360260a93
+    Port:            8000/TCP (http)
+    Host Port:       0/TCP (http)
+    SeccompProfile:  RuntimeDefault
+    State:           Running
+      Started:       Wed, 02 Dec 2026 23:14:07 +1100
+    Ready:           True
+    Restart Count:   0
+    Limits:
+      cpu:     1
+      memory:  1536Mi
+    Requests:
+      cpu:      1
+      memory:   1536Mi
+    Liveness:   http-get http://:http/healthz delay=0s timeout=10s period=15s #success=1 #failure=6
+    Readiness:  http-get http://:http/readyz delay=0s timeout=3s period=5s #success=1 #failure=3
+    Startup:    http-get http://:http/readyz delay=0s timeout=1s period=5s #success=1 #failure=36
+    Environment Variables from:
+      smartpark-config  ConfigMap  Optional: false
+    Environment:
+      SMARTPARK_MODEL_PATH:  /models/model.pt
+      SMARTPARK_IMAGES_DIR:  /data/images
+    Mounts:
+      /data from data (ro)
+      /models from models (ro)
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-rq9kf (ro)
+Conditions:
+  Type                        Status
+  PodReadyToStartContainers   True 
+  Initialized                 True 
+  Ready                       True 
+  ContainersReady             True 
+  PodScheduled                True 
+Volumes:
+  models:
+    Type:       EmptyDir (a temporary directory that shares a pod's lifetime)
+    Medium:     
+    SizeLimit:  <unset>
+  data:
+    Type:       EmptyDir (a temporary directory that shares a pod's lifetime)
+    Medium:     
+    SizeLimit:  <unset>
+  kube-api-access-rq9kf:
+    Type:                    Projected (a volume that contains injected data from multiple sources)
+    TokenExpirationSeconds:  3607
+    ConfigMapName:           kube-root-ca.crt
+    Optional:                false
+    DownwardAPI:             true
+QoS Class:                   Guaranteed
+Node-Selectors:              <none>
+Tolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s
+                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s
+
+
+Name:             smartpark-api-86f65697b5-ffxts
+Namespace:        default
+Priority:         0
+Service Account:  default
+Node:             gke-smartpark-tf-main-1173ea72-81gm/10.152.15.232
+Start Time:       Wed, 02 Dec 2026 23:11:12 +1100
+Labels:           app=smartpark
+                  pod-template-hash=86f65697b5
+                  topology.kubernetes.io/region=australia-southeast1
+                  topology.kubernetes.io/zone=australia-southeast1-a
+Annotations:      cloud.google.com/cluster_autoscaler_unhelpable_since: 2026-12-02T12:11:12+0000
+                  cloud.google.com/cluster_autoscaler_unhelpable_until: Inf
+                  kubectl.kubernetes.io/restartedAt: 2026-12-02T23:09:30+11:00
+Status:           Running
+IP:               10.0.2.18
+IPs:
+  IP:           10.0.2.18
+Controlled By:  ReplicaSet/smartpark-api-86f65697b5
+Init Containers:
+  fetch-assets:
+    Container ID:  containerd://23c0235750745af76a56e2efcd0aaffe35232226fbbc0502c3a09e2efaee3994
+    Image:         curlimages/curl:8.11.1
+    Image ID:      docker.io/curlimages/curl@sha256:c1fe1679c34d9784c1b0d1e5f62ac0a79fca01fb6377cdd33e90473c6f9f9a69
+    Port:          <none>
+    Host Port:     <none>
+    Command:
+      /bin/sh
+      -ec
+    Args:
+      echo "fetching $ASSETS_BASE_URL/$MODEL_OBJECT"
+      curl -fsSL --retry 5 --retry-delay 3 -o /models/model.pt "$ASSETS_BASE_URL/$MODEL_OBJECT"
+      echo "fetching $ASSETS_BASE_URL/$IMAGES_OBJECT"
+      curl -fsSL --retry 5 --retry-delay 3 "$ASSETS_BASE_URL/$IMAGES_OBJECT" | tar -xz -C /data
+      echo "model: $(du -h /models/model.pt | cut -f1), images: $(ls /data/images | wc -l)"
+      
+    State:          Terminated
+      Reason:       Completed
+      Exit Code:    0
+      Started:      Wed, 02 Dec 2026 23:11:13 +1100
+      Finished:     Wed, 02 Dec 2026 23:11:20 +1100
+    Ready:          True
+    Restart Count:  0
+    Limits:
+      cpu:     500m
+      memory:  128Mi
+    Requests:
+      cpu:     500m
+      memory:  128Mi
+    Environment Variables from:
+      smartpark-config  ConfigMap  Optional: false
+    Environment:        <none>
+    Mounts:
+      /data from data (rw)
+      /models from models (rw)
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-mnvq6 (ro)
+Containers:
+  api:
+    Container ID:    containerd://a280cb4b1cec58547ab31e4f3e95d0b504dc0ebcdb5fb4bac01c86c8b86d6d13
+    Image:           australia-southeast1-docker.pkg.dev/PROJECT_ID/smartpark/smartpark-api:v13
+    Image ID:        australia-southeast1-docker.pkg.dev/PROJECT_ID/smartpark/smartpark-api@sha256:a903a81ef03354be8d486b69c2374c89b21aea9c301430e539bc8b3360260a93
+    Port:            8000/TCP (http)
+    Host Port:       0/TCP (http)
+    SeccompProfile:  RuntimeDefault
+    State:           Running
+      Started:       Wed, 02 Dec 2026 23:11:20 +1100
+    Ready:           True
+    Restart Count:   0
+    Limits:
+      cpu:     1
+      memory:  1536Mi
+    Requests:
+      cpu:      1
+      memory:   1536Mi
+    Liveness:   http-get http://:http/healthz delay=0s timeout=10s period=15s #success=1 #failure=6
+    Readiness:  http-get http://:http/readyz delay=0s timeout=3s period=5s #success=1 #failure=3
+    Startup:    http-get http://:http/readyz delay=0s timeout=1s period=5s #success=1 #failure=36
+    Environment Variables from:
+      smartpark-config  ConfigMap  Optional: false
+    Environment:
+      SMARTPARK_MODEL_PATH:  /models/model.pt
+      SMARTPARK_IMAGES_DIR:  /data/images
+    Mounts:
+      /data from data (ro)
+      /models from models (ro)
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-mnvq6 (ro)
+Conditions:
+  Type                        Status
+  PodReadyToStartContainers   True 
+  Initialized                 True 
+  Ready                       True 
+  ContainersReady             True 
+  PodScheduled                True 
+Volumes:
+  models:
+    Type:       EmptyDir (a temporary directory that shares a pod's lifetime)
+    Medium:     
+    SizeLimit:  <unset>
+  data:
+    Type:       EmptyDir (a temporary directory that shares a pod's lifetime)
+    Medium:     
+    SizeLimit:  <unset>
+  kube-api-access-mnvq6:
+    Type:                    Projected (a volume that contains injected data from multiple sources)
+    TokenExpirationSeconds:  3607
+    ConfigMapName:           kube-root-ca.crt
+    Optional:                false
+    DownwardAPI:             true
+QoS Class:                   Guaranteed
+Node-Selectors:              <none>
+Tolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s
+                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s
+
+
+Name:             smartpark-api-86f65697b5-gpdm2
+Namespace:        default
+Priority:         0
+Service Account:  default
+Node:             gke-smartpark-tf-main-1173ea72-81gm/10.152.15.232
+Start Time:       Wed, 02 Dec 2026 23:11:45 +1100
+Labels:           app=smartpark
+                  pod-template-hash=86f65697b5
+                  topology.kubernetes.io/region=australia-southeast1
+                  topology.kubernetes.io/zone=australia-southeast1-a
+Annotations:      cloud.google.com/cluster_autoscaler_unhelpable_since: 2026-12-02T12:11:44+0000
+                  cloud.google.com/cluster_autoscaler_unhelpable_until: Inf
+                  kubectl.kubernetes.io/restartedAt: 2026-12-02T23:09:30+11:00
+Status:           Running
+IP:               10.0.2.19
+IPs:
+  IP:           10.0.2.19
+Controlled By:  ReplicaSet/smartpark-api-86f65697b5
+Init Containers:
+  fetch-assets:
+    Container ID:  containerd://7421c23c79795f6ed3f2de4256ead0333b346fd0ff9702ef3b3300912dbb622a
+    Image:         curlimages/curl:8.11.1
+    Image ID:      docker.io/curlimages/curl@sha256:c1fe1679c34d9784c1b0d1e5f62ac0a79fca01fb6377cdd33e90473c6f9f9a69
+    Port:          <none>
+    Host Port:     <none>
+    Command:
+      /bin/sh
+      -ec
+    Args:
+      echo "fetching $ASSETS_BASE_URL/$MODEL_OBJECT"
+      curl -fsSL --retry 5 --retry-delay 3 -o /models/model.pt "$ASSETS_BASE_URL/$MODEL_OBJECT"
+      echo "fetching $ASSETS_BASE_URL/$IMAGES_OBJECT"
+      curl -fsSL --retry 5 --retry-delay 3 "$ASSETS_BASE_URL/$IMAGES_OBJECT" | tar -xz -C /data
+      echo "model: $(du -h /models/model.pt | cut -f1), images: $(ls /data/images | wc -l)"
+      
+    State:          Terminated
+      Reason:       Completed
+      Exit Code:    0
+      Started:      Wed, 02 Dec 2026 23:11:46 +1100
+      Finished:     Wed, 02 Dec 2026 23:11:54 +1100
+    Ready:          True
+    Restart Count:  0
+    Limits:
+      cpu:     500m
+      memory:  128Mi
+    Requests:
+      cpu:     500m
+      memory:  128Mi
+    Environment Variables from:
+      smartpark-config  ConfigMap  Optional: false
+    Environment:        <none>
+    Mounts:
+      /data from data (rw)
+      /models from models (rw)
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-59r42 (ro)
+Containers:
+  api:
+    Container ID:    containerd://e36c41791e82fcd432ee67f77e51da99f2abb69905eef8dd4a15c1349d371a0c
+    Image:           australia-southeast1-docker.pkg.dev/PROJECT_ID/smartpark/smartpark-api:v13
+    Image ID:        australia-southeast1-docker.pkg.dev/PROJECT_ID/smartpark/smartpark-api@sha256:a903a81ef03354be8d486b69c2374c89b21aea9c301430e539bc8b3360260a93
+    Port:            8000/TCP (http)
+    Host Port:       0/TCP (http)
+    SeccompProfile:  RuntimeDefault
+    State:           Running
+      Started:       Wed, 02 Dec 2026 23:11:55 +1100
+    Ready:           True
+    Restart Count:   0
+    Limits:
+      cpu:     1
+      memory:  1536Mi
+    Requests:
+      cpu:      1
+      memory:   1536Mi
+    Liveness:   http-get http://:http/healthz delay=0s timeout=10s period=15s #success=1 #failure=6
+    Readiness:  http-get http://:http/readyz delay=0s timeout=3s period=5s #success=1 #failure=3
+    Startup:    http-get http://:http/readyz delay=0s timeout=1s period=5s #success=1 #failure=36
+    Environment Variables from:
+      smartpark-config  ConfigMap  Optional: false
+    Environment:
+      SMARTPARK_MODEL_PATH:  /models/model.pt
+      SMARTPARK_IMAGES_DIR:  /data/images
+    Mounts:
+      /data from data (ro)
+      /models from models (ro)
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-59r42 (ro)
+Conditions:
+  Type                        Status
+  PodReadyToStartContainers   True 
+  Initialized                 True 
+  Ready                       True 
+  ContainersReady             True 
+  PodScheduled                True 
+Volumes:
+  models:
+    Type:       EmptyDir (a temporary directory that shares a pod's lifetime)
+    Medium:     
+    SizeLimit:  <unset>
+  data:
+    Type:       EmptyDir (a temporary directory that shares a pod's lifetime)
+    Medium:     
+    SizeLimit:  <unset>
+  kube-api-access-59r42:
+    Type:                    Projected (a volume that contains injected data from multiple sources)
+    TokenExpirationSeconds:  3607
+    ConfigMapName:           kube-root-ca.crt
+    Optional:                false
+    DownwardAPI:             true
+QoS Class:                   Guaranteed
+Node-Selectors:              <none>
+Tolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s
+                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s
+
+
+Name:             smartpark-api-86f65697b5-n5wzp
+Namespace:        default
+Priority:         0
+Service Account:  default
+Node:             gke-smartpark-tf-main-1173ea72-2l5z/10.152.15.234
+Start Time:       Wed, 02 Dec 2026 23:12:19 +1100
+Labels:           app=smartpark
+                  pod-template-hash=86f65697b5
+                  topology.kubernetes.io/region=australia-southeast1
+                  topology.kubernetes.io/zone=australia-southeast1-a
+Annotations:      cloud.google.com/cluster_autoscaler_unhelpable_since: 2026-12-02T12:12:18+0000
+                  cloud.google.com/cluster_autoscaler_unhelpable_until: Inf
+                  kubectl.kubernetes.io/restartedAt: 2026-12-02T23:09:30+11:00
+Status:           Running
+IP:               10.0.4.7
+IPs:
+  IP:           10.0.4.7
+Controlled By:  ReplicaSet/smartpark-api-86f65697b5
+Init Containers:
+  fetch-assets:
+    Container ID:  containerd://9dc19a75f2f556308b90649931c76716b0f69a542e9ca67ccf918c60c09bd049
+    Image:         curlimages/curl:8.11.1
+    Image ID:      docker.io/curlimages/curl@sha256:c1fe1679c34d9784c1b0d1e5f62ac0a79fca01fb6377cdd33e90473c6f9f9a69
+    Port:          <none>
+    Host Port:     <none>
+    Command:
+      /bin/sh
+      -ec
+    Args:
+      echo "fetching $ASSETS_BASE_URL/$MODEL_OBJECT"
+      curl -fsSL --retry 5 --retry-delay 3 -o /models/model.pt "$ASSETS_BASE_URL/$MODEL_OBJECT"
+      echo "fetching $ASSETS_BASE_URL/$IMAGES_OBJECT"
+      curl -fsSL --retry 5 --retry-delay 3 "$ASSETS_BASE_URL/$IMAGES_OBJECT" | tar -xz -C /data
+      echo "model: $(du -h /models/model.pt | cut -f1), images: $(ls /data/images | wc -l)"
+      
+    State:          Terminated
+      Reason:       Completed
+      Exit Code:    0
+      Started:      Wed, 02 Dec 2026 23:12:19 +1100
+      Finished:     Wed, 02 Dec 2026 23:12:27 +1100
+    Ready:          True
+    Restart Count:  0
+    Limits:
+      cpu:     500m
+      memory:  128Mi
+    Requests:
+      cpu:     500m
+      memory:  128Mi
+    Environment Variables from:
+      smartpark-config  ConfigMap  Optional: false
+    Environment:        <none>
+    Mounts:
+      /data from data (rw)
+      /models from models (rw)
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-4phsx (ro)
+Containers:
+  api:
+    Container ID:    containerd://0ce853e9354342d2ed01f66bb7a375cd1a34cf64c8ae9dc84bee132320c9ec7c
+    Image:           australia-southeast1-docker.pkg.dev/PROJECT_ID/smartpark/smartpark-api:v13
+    Image ID:        australia-southeast1-docker.pkg.dev/PROJECT_ID/smartpark/smartpark-api@sha256:a903a81ef03354be8d486b69c2374c89b21aea9c301430e539bc8b3360260a93
+    Port:            8000/TCP (http)
+    Host Port:       0/TCP (http)
+    SeccompProfile:  RuntimeDefault
+    State:           Running
+      Started:       Wed, 02 Dec 2026 23:12:28 +1100
+    Ready:           True
+    Restart Count:   0
+    Limits:
+      cpu:     1
+      memory:  1536Mi
+    Requests:
+      cpu:      1
+      memory:   1536Mi
+    Liveness:   http-get http://:http/healthz delay=0s timeout=10s period=15s #success=1 #failure=6
+    Readiness:  http-get http://:http/readyz delay=0s timeout=3s period=5s #success=1 #failure=3
+    Startup:    http-get http://:http/readyz delay=0s timeout=1s period=5s #success=1 #failure=36
+    Environment Variables from:
+      smartpark-config  ConfigMap  Optional: false
+    Environment:
+      SMARTPARK_MODEL_PATH:  /models/model.pt
+      SMARTPARK_IMAGES_DIR:  /data/images
+    Mounts:
+      /data from data (ro)
+      /models from models (ro)
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-4phsx (ro)
+Conditions:
+  Type                        Status
+  PodReadyToStartContainers   True 
+  Initialized                 True 
+  Ready                       True 
+  ContainersReady             True 
+  PodScheduled                True 
+Volumes:
+  models:
+    Type:       EmptyDir (a temporary directory that shares a pod's lifetime)
+    Medium:     
+    SizeLimit:  <unset>
+  data:
+    Type:       EmptyDir (a temporary directory that shares a pod's lifetime)
+    Medium:     
+    SizeLimit:  <unset>
+  kube-api-access-4phsx:
+    Type:                    Projected (a volume that contains injected data from multiple sources)
+    TokenExpirationSeconds:  3607
+    ConfigMapName:           kube-root-ca.crt
+    Optional:                false
+    DownwardAPI:             true
+QoS Class:                   Guaranteed
+Node-Selectors:              <none>
+Tolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s
+                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s
+
+
+Name:             smartpark-api-86f65697b5-nzdrm
+Namespace:        default
+Priority:         0
+Service Account:  default
+Node:             gke-smartpark-tf-main-1173ea72-hzj1/10.152.15.233
+Start Time:       Wed, 02 Dec 2026 23:13:25 +1100
+Labels:           app=smartpark
+                  pod-template-hash=86f65697b5
+                  topology.kubernetes.io/region=australia-southeast1
+                  topology.kubernetes.io/zone=australia-southeast1-a
+Annotations:      cloud.google.com/cluster_autoscaler_unhelpable_since: 2026-12-02T12:13:26+0000
+                  cloud.google.com/cluster_autoscaler_unhelpable_until: Inf
+                  kubectl.kubernetes.io/restartedAt: 2026-12-02T23:09:30+11:00
+Status:           Running
+IP:               10.0.3.9
+IPs:
+  IP:           10.0.3.9
+Controlled By:  ReplicaSet/smartpark-api-86f65697b5
+Init Containers:
+  fetch-assets:
+    Container ID:  containerd://fca977ea3e0c83f75de6018d321d6f24fa0a02f2098f1d24d759195d0dad2174
+    Image:         curlimages/curl:8.11.1
+    Image ID:      docker.io/curlimages/curl@sha256:c1fe1679c34d9784c1b0d1e5f62ac0a79fca01fb6377cdd33e90473c6f9f9a69
+    Port:          <none>
+    Host Port:     <none>
+    Command:
+      /bin/sh
+      -ec
+    Args:
+      echo "fetching $ASSETS_BASE_URL/$MODEL_OBJECT"
+      curl -fsSL --retry 5 --retry-delay 3 -o /models/model.pt "$ASSETS_BASE_URL/$MODEL_OBJECT"
+      echo "fetching $ASSETS_BASE_URL/$IMAGES_OBJECT"
+      curl -fsSL --retry 5 --retry-delay 3 "$ASSETS_BASE_URL/$IMAGES_OBJECT" | tar -xz -C /data
+      echo "model: $(du -h /models/model.pt | cut -f1), images: $(ls /data/images | wc -l)"
+      
+    State:          Terminated
+      Reason:       Completed
+      Exit Code:    0
+      Started:      Wed, 02 Dec 2026 23:13:26 +1100
+      Finished:     Wed, 02 Dec 2026 23:13:34 +1100
+    Ready:          True
+    Restart Count:  0
+    Limits:
+      cpu:     500m
+      memory:  128Mi
+    Requests:
+      cpu:     500m
+      memory:  128Mi
+    Environment Variables from:
+      smartpark-config  ConfigMap  Optional: false
+    Environment:        <none>
+    Mounts:
+      /data from data (rw)
+      /models from models (rw)
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-ggpgr (ro)
+Containers:
+  api:
+    Container ID:    containerd://79a454cf6fda3ba16b5455aeac4f95f60b1b829c203f46762b139d806aa88192
+    Image:           australia-southeast1-docker.pkg.dev/PROJECT_ID/smartpark/smartpark-api:v13
+    Image ID:        australia-southeast1-docker.pkg.dev/PROJECT_ID/smartpark/smartpark-api@sha256:a903a81ef03354be8d486b69c2374c89b21aea9c301430e539bc8b3360260a93
+    Port:            8000/TCP (http)
+    Host Port:       0/TCP (http)
+    SeccompProfile:  RuntimeDefault
+    State:           Running
+      Started:       Wed, 02 Dec 2026 23:13:35 +1100
+    Ready:           True
+    Restart Count:   0
+    Limits:
+      cpu:     1
+      memory:  1536Mi
+    Requests:
+      cpu:      1
+      memory:   1536Mi
+    Liveness:   http-get http://:http/healthz delay=0s timeout=10s period=15s #success=1 #failure=6
+    Readiness:  http-get http://:http/readyz delay=0s timeout=3s period=5s #success=1 #failure=3
+    Startup:    http-get http://:http/readyz delay=0s timeout=1s period=5s #success=1 #failure=36
+    Environment Variables from:
+      smartpark-config  ConfigMap  Optional: false
+    Environment:
+      SMARTPARK_MODEL_PATH:  /models/model.pt
+      SMARTPARK_IMAGES_DIR:  /data/images
+    Mounts:
+      /data from data (ro)
+      /models from models (ro)
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-ggpgr (ro)
+Conditions:
+  Type                        Status
+  PodReadyToStartContainers   True 
+  Initialized                 True 
+  Ready                       True 
+  ContainersReady             True 
+  PodScheduled                True 
+Volumes:
+  models:
+    Type:       EmptyDir (a temporary directory that shares a pod's lifetime)
+    Medium:     
+    SizeLimit:  <unset>
+  data:
+    Type:       EmptyDir (a temporary directory that shares a pod's lifetime)
+    Medium:     
+    SizeLimit:  <unset>
+  kube-api-access-ggpgr:
+    Type:                    Projected (a volume that contains injected data from multiple sources)
+    TokenExpirationSeconds:  3607
+    ConfigMapName:           kube-root-ca.crt
+    Optional:                false
+    DownwardAPI:             true
+QoS Class:                   Guaranteed
+Node-Selectors:              <none>
+Tolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s
+                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s

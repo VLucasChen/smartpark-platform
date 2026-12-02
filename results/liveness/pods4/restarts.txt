@@ -1,0 +1,4 @@
+smartpark-api-8c8c45b64-5wnvd restarts=0 last= exit= at=
+smartpark-api-8c8c45b64-cqfd9 restarts=0 last= exit= at=
+smartpark-api-8c8c45b64-dxmn8 restarts=0 last= exit= at=
+smartpark-api-8c8c45b64-sttcq restarts=0 last= exit= at=

@@ -99,4 +99,5 @@ limit (postmortem 5). Then look at the per-pod data, not only the totals.
 - Reproduce the failure first, with a limit small enough to reach (postmortem 2 passed at the production value).
 - Change one thing and measure again with the same input.
 - Add a test that fails on the old code, and run it against the old code to see it fail.
-- Write down what was not established. The restarts at four and eight pods are in this repository as an open question.
+- Write down what was not established, and keep the evidence that could establish it. The restarts at four and eight
+  pods stayed an open question until a rerun saved the cluster's events before deleting it (postmortem 7).

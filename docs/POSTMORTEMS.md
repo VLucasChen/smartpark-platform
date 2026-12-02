@@ -15,8 +15,9 @@ Each entry has the evidence it rests on in [DECISIONS.md](DECISIONS.md), [EXPERI
 | 4 | The readiness probe took a busy pod out of service | Fixed, not re-measured |
 | 5 | Benchmark numbers that looked fine were wrong | Fixed, and checked by a validator |
 | 6 | A 20-image request killed the container | Fixed |
-| 7 | Pods restarted under overload | **Open, cause not confirmed** |
-| 8 | A paid test cluster ran 3.5 hours longer than intended | Fixed, process changed |
+| 7 | Pods restarted under overload | Cause confirmed, fixed and re-measured |
+| 8 | A paid test cluster ran 3.5 hours longer than intended | Fixed, process changed; a later overrun was capped by the fix |
+| 9 | The result validator rejected two runs for the wrong reason | Fixed |
 
 ---
 
@@ -122,23 +123,51 @@ that can fail.
 **Why it survived this long.** The load model stopped at `n=5`, so no test ever generated a 20-image request. The load
 model now includes the maximum. A load model that cannot reach the boundary cannot validate behaviour at the boundary.
 
-## 7. Pods restarted under overload (open)
+## 7. Pods restarted under overload
 
 **What was observed.** In the in-cluster runs at four and eight pods, pod uptimes reset (three times at four pods, once at
 eight), three of the eight pods were at times unreachable, and the failure files held 502s, `HTTP 0` and `Connection
-refused` alongside the 503s the service sends on purpose. Both runs fail the result validator and are not reported as capacities.
+refused` alongside the 503s the service sends on purpose. Memory peaked at 69% of the limit and CPU sat at the 1000 m limit.
 
-**What is known.** Memory peaked at 69% of the limit, so it was not an out-of-memory kill. CPU sat at the 1000 m limit.
+**First investigation, left open.** The leading hypothesis was that a saturated pod could not answer its liveness probe
+(3 s timeout, three failures) and was restarted. It could not be confirmed, because the cluster's events were deleted
+with the cluster before anyone read them.
 
-**What is not known.** The reason for the restarts. The leading hypothesis is that a saturated pod could not answer its liveness
-probe (3 s timeout, three failures) and was restarted, but the cluster's events were deleted with the cluster, so
-`kubectl describe` could not be read afterwards. This is a hypothesis.
+**Second investigation, closed.** `scripts/08_liveness.sh` ran the same overload on four pods twice, changing only the
+liveness probe, and saved the pod events, `kubectl describe` and the logs of every restarted container before teardown
+([EXPERIMENTS.md](EXPERIMENTS.md), section 4).
 
-**What would settle it.** Rerun with the pod events and `Last State` captured before teardown, and a more tolerant liveness
-probe as the test of the hypothesis. Neither has been done.
+- With the shipped probe, two pods restarted. The events read `Liveness probe failed: ... context deadline exceeded`
+  and then `Container api failed liveness probe, will be restarted`. Both containers ended with exit code 0, a clean
+  shutdown after the kubelet's signal: not a crash and not an out-of-memory kill.
+- With the probe relaxed to a 10 s timeout and six failures, the same load restarted no pod. Eight pods under the relaxed
+  probe, loaded to 2,000 users, restarted none either.
 
-**What it taught.** Collect the evidence before destroying the environment. This is the entry where I could not close the
-investigation because I had not.
+**Fix.** The relaxed probe is now the shipped one in `k8s/deployment.yaml`. The cost is that a pod which is truly hung
+is restarted after 90 s instead of 45 s; readiness is unchanged and still stops traffic to a pod that cannot answer.
+
+**What it taught.** Collect the evidence before destroying the environment. The first time I had not, and the question
+stayed open for two days; the second time the answer was in the saved events.
+
+## 9. The result validator rejected two runs for the wrong reason
+
+**Impact.** The in-cluster runs at four and eight pods were reported as failing the validator because "failures were not
+HTTP responses". Of the 1,459 such failures at four pods, 1,455 were HTTP 502 responses that the service itself sent
+when a saturated pod could not fetch a frame from its own camera endpoint. At eight pods it was 3,071 of 4,141.
+
+**Cause.** The validator and the table script counted every failure that was not a 503 as a transport failure. That was
+true of the first benchmark, where the only other failures were `HTTP 0` and connection resets, and became false once the
+service started returning its own 502s under heavier load. A second weakness hid in the same check: the newer Locust in
+the cluster does not record when an error was first seen, so the rule that transport failures must sit at the top of the
+ramp silently never ran, while the note still said they did.
+
+**Fix.** Failures are now split three ways: 503 (shed), other HTTP responses, and no response at all; only the last
+counts against the 0.5% limit. When the timing is not recorded, the validator says so instead of reporting a check it
+did not make. With the fix, both runs pass the validator. They are still not capacities, because they started above
+the service level.
+
+**What it taught.** A check is only as good as the assumption under it, and this one was written against data that had
+since changed shape. The fix was found by reading what the failures actually were, not by rerunning the check.
 
 ## 8. A paid test cluster ran 3.5 hours longer than intended
 
@@ -154,3 +183,10 @@ leftover resources after deletion.
 
 **What it taught.** A safety mechanism that depends on the thing it protects against is not a safety mechanism. The
 overrun is also disclosed in [EXPERIMENTS.md](EXPERIMENTS.md) instead of being left out.
+
+**Tested again.** The later liveness experiments added a stop that does not depend on the laptop: a one-off Cloud
+Scheduler job that deletes the cluster through the GKE API at a fixed time, run as a temporary service account that is
+deleted afterwards. During one run the laptop lost its network and its local timers stopped; the scheduler deleted the
+cluster on time. That run still overran its estimate by about AUD 1, because the stop had been set 1.5 hours out, and
+its load-test results were lost, because they were only copied out at the end. The runs after it copied results out
+after every step and set the stop about 15 minutes after the expected end.

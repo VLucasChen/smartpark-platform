@@ -111,9 +111,11 @@ The service is load-tested with Locust, and the harness is as much of the work a
 
 - A step-load shape with think time, run first from a laptop and then from inside the cluster on a node pool of its
   own, so the generator's CPU never competes with the pods being measured.
-- `scripts/validate_results.py` rejects a result set that merges two runs, has time gaps or runs that overlap, or has a
-  share of failures that are not HTTP responses mixed in with load shedding. It flags, but does not reject, a point where
+- `scripts/validate_results.py` rejects a result set that merges two runs, has time gaps or runs that overlap, or has
+  more than a small share of requests that got no HTTP response at all. It flags, but does not reject, a point where
   the offered load rather than the service may have set the limit. CI runs it on the first benchmark's committed data.
+- The infrastructure for the later runs was created and destroyed with `terraform/`, with a scheduled job in Google
+  Cloud that deletes the cluster at a fixed time even if the laptop driving it goes to sleep.
 
 What it found, with the evidence and the criteria in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md):
 
@@ -122,15 +124,22 @@ What it found, with the evidence and the criteria in [docs/EXPERIMENTS.md](docs/
   200 users, and peaked at 108 req/s with failures. User counts are not comparable between the two, because a laptop's
   delay slows each user down; throughput is. The runs also differ in code, client library and step length, so the gap is
   not put down to one cause. The laptop's path had limited everything above one pod, so those rows were only lower bounds.
-- **At four and eight pods, pods restarted under overload,** and the validator rejected those runs. The cause is not
-  confirmed: memory stayed under 70% of the limit at every sample, taken every two minutes, and CPU sat at the limit, so
-  the leading hypothesis is that a saturated pod could not answer its liveness probe.
+- **Capacity in the cluster: 200, 300, 700 and 1,000 users for 1, 2, 4 and 8 pods,** so a pod carries 125 to 200
+  users. It grows with pods, but less than in proportion, and it depends on how fast load arrives: four pods failed at
+  600 users when the load jumped by 200 at a time, and carried 700 when it rose by 100.
+- **Pods restarted under overload, and the liveness probe was the cause.** A first run could not say why, because the
+  cluster's events were deleted with it. A second ran the same overload twice on four pods, changing only the probe,
+  and kept the events: with a 3 s timeout and three failures, two pods were killed by the kubelet with
+  `failed liveness probe` and exited cleanly; with 10 s and six failures, none were, at four pods or at eight. The
+  longer window is now the shipped one.
+- **My validator once rejected two runs for the wrong reason.** It counted every failure that was not a 503 as "no
+  HTTP response", but most were 502s the service itself sent. It now splits failures three ways
+  ([POSTMORTEMS.md](docs/POSTMORTEMS.md), entry 9).
 - **Each pod ran the detector on about as many images whether it was alone or one of four,** which at the measured
   352 ms per image is roughly 40% to 65% of its CPU. That fits per-pod caches repeating each other's work, but I did not
   isolate it. Requests were also spread unevenly across pods.
 - **ONNX Runtime and OpenVINO were not faster than PyTorch** on the serving hardware, and the static exports changed
   the answer on one frame in seven.
-- **Not established:** the real capacity of two, four and eight pods. Those runs started above the service level.
 
 ## Run it in two minutes
 
@@ -191,11 +200,13 @@ answers 404; `/readyz` works.
   other car parks (ACPDS and CNR-EXT, about 21,000 spaces) it found 1 to 2% of the spaces and would have reported
   0.2 to 1.0 free spaces per image where there were 16 to 20 ([EVALUATION.md](docs/EVALUATION.md)). Its counts are only meaningful
   on its training cameras, and a new site needs its own labelled images and retraining.
-- **Only one pod's capacity is measured.** The in-cluster runs at two, four and eight pods started above the service
-  level, and the four and eight pod runs had pods restart. Finding their capacity needs a run that starts lower, and a
-  fix for the restarts has not been tried.
-- **Caches and the request log are per pod.** A shared store such as Redis would remove the duplicated work across
-  replicas; it was left out to stay within the budget.
+- **Capacity per pod falls as pods are added.** Caches and the request log are per pod, so every pod runs the
+  detector on the same car parks. A shared store such as Redis would remove the duplicated work; it was left out to
+  stay within the budget, and it has not been tested.
+- **The cameras are simulated inside each pod.** Under overload a pod cannot answer its own camera in time and
+  returns 502s, a failure that real cameras elsewhere would not cause.
+- **Capacities are for one load shape.** Each was measured once, with load rising by 50 to 200 users every two
+  minutes; a steeper ramp gives less.
 - The cluster ran in one zone, and the layer-7 Ingress included in `k8s/` never became healthy, so the deployment uses
   an L4 load balancer.
 - The frame cache behind `/api/annotate-carpark` was added after the laptop benchmark, so that run does not include it.

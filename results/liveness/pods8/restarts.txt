@@ -1,0 +1,8 @@
+smartpark-api-86f65697b5-2kx2w restarts=0 last= exit= at=
+smartpark-api-86f65697b5-6k6wp restarts=0 last= exit= at=
+smartpark-api-86f65697b5-dtw9f restarts=0 last= exit= at=
+smartpark-api-86f65697b5-dzxwm restarts=0 last= exit= at=
+smartpark-api-86f65697b5-ffxts restarts=0 last= exit= at=
+smartpark-api-86f65697b5-gpdm2 restarts=0 last= exit= at=
+smartpark-api-86f65697b5-n5wzp restarts=0 last= exit= at=
+smartpark-api-86f65697b5-nzdrm restarts=0 last= exit= at=

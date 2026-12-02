@@ -85,10 +85,15 @@ spec:
             # means the documentation silently rots if the default ever changes.
             failureThreshold: 3
           livenessProbe:
+            # Measured (docs/EXPERIMENTS.md, section 4): at 3 s x 3 a saturated pod missed
+            # /healthz and was restarted twice in one overload run at four pods; at 10 s x 6
+            # the same load restarted none. Readiness (3 s x 3 every 5 s) is unchanged and still
+            # stops traffic to a pod that cannot answer, so the longer window only delays
+            # restarting a pod that is truly hung (90 s instead of 45 s).
             httpGet: {path: /healthz, port: http}
             periodSeconds: 15
-            timeoutSeconds: 3
-            failureThreshold: 3
+            timeoutSeconds: 10
+            failureThreshold: 6
           securityContext:
             # runAsNonRoot alone is not enough: the kubelet cannot verify a *named*
             # user from the image, so the numeric UID (created in the Dockerfile) is required.

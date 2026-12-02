@@ -1,0 +1,4 @@
+smartpark-api-78664f45fc-dntv6 restarts=1 last=Completed exit=0 at=2026-12-02T08:36:33Z
+smartpark-api-78664f45fc-jgnhv restarts=0 last= exit= at=
+smartpark-api-78664f45fc-t8ckc restarts=0 last= exit= at=
+smartpark-api-78664f45fc-vkbqr restarts=1 last=Completed exit=0 at=2026-12-02T08:37:24Z

@@ -59,24 +59,27 @@ def log_skip(path, users, reqs, span):
 
 
 def failure_breakdown(pods):
-    """Split Locust failures into load shedding and everything else.
+    """Split Locust failures into load shedding, other HTTP errors, and no response.
 
-    503 is the service refusing work on purpose and belongs in the capacity story. "HTTP 0",
-    connection resets and OSError are the client or the network path failing to reach the
-    service at all, and counting them as shedding would credit the service with a decision it
-    never made.
+    503 is the service refusing work on purpose and belongs in the capacity story. Any other
+    status (502, 504, 500) is an error the service itself returned. "HTTP 0", connection resets
+    and OSError are the client or the network path failing to reach the service at all, and
+    counting them as either would credit the service with a response it never sent.
     """
     path = os.path.join(RESULTS, f"pods_{pods}_failures.csv")
-    shed = other = 0
+    shed = http = other = 0
     if os.path.exists(path):
         with open(path) as fh:
             for row in csv.DictReader(fh):
                 n = int(row.get("Occurrences") or 0)
-                if "503" in (row.get("Error") or ""):
+                m = re.search(r"HTTP (\d+)", row.get("Error") or "")
+                if m and m.group(1) == "503":
                     shed += n
+                elif m and m.group(1) != "0":
+                    http += n
                 else:
                     other += n
-    return shed, other
+    return shed, http, other
 
 
 def load(path):
@@ -167,25 +170,27 @@ def main():
                      best["goodput"], best["fail_ratio"], best["rps"],
                      peak["goodput"], peak["users"]))
 
-    base_goodput = rows[0][4] or 1        # 1-pod goodput at its own SLO step
+    # 1-pod goodput at its own SLO step. A folder without a 1-pod run has no baseline, and
+    # dividing by its own smallest configuration would print a ratio that means nothing.
+    base_goodput = rows[0][4] if rows and rows[0][0] == 1 and rows[0][4] else None
     with open(os.path.join(RESULTS, "results_table.md"), "w") as fh:
         # "Users sustained", not "maximum users": if no configuration fails at the top of
         # the ramp the experiment has found a floor, not a ceiling. "Worst p95 in window"
         # because averaging per-row percentiles does not give the window's percentile.
-        fh.write("| Pods | Highest step meeting SLO (fail≤%.0f%%, avg≤%.0f s) | Avg latency there (ms) | Worst sampled p95 there (ms) | Goodput there (req/s) | Failure rate there | Peak goodput (req/s @ users) | 503 shed (run) | Transport errors (run) | Goodput per pod vs 1 pod |\n"
+        fh.write("| Pods | Highest step meeting SLO (fail≤%.0f%%, avg≤%.0f s) | Avg latency there (ms) | Worst sampled p95 there (ms) | Goodput there (req/s) | Failure rate there | Peak goodput (req/s @ users) | 503 shed (run) | Other HTTP errors (run) | No response (run) | Goodput per pod vs 1 pod |\n"
                  % (MAX_FAIL * 100, MAX_LATENCY_MS / 1000))
-        fh.write("|---|---|---|---|---|---|---|---|---|---|\n")
+        fh.write("|---|---|---|---|---|---|---|---|---|---|---|\n")
         for pods, users, avg, p95, gp, fr, _raw, peak_gp, peak_users in rows:
             # Goodput per pod, relative to one pod: (gp / gp_1) / pods. It is a per-replica
             # efficiency, not a throughput ratio, and it is only comparable across rows that
             # reached the same load.
-            eff = (gp / base_goodput) / pods
-            shed, other = failure_breakdown(pods)
+            eff = f"{(gp / base_goodput) / pods * 100:.0f}%" if base_goodput else "n/a (no 1-pod run here)"
+            shed, http, other = failure_breakdown(pods)
             users_cell = str(users) if users else "none"
             fh.write(f"| {pods} | {users_cell} | {avg:.0f} | {p95:.0f} | {gp:.2f} | {fr*100:.1f}% | "
-                     f"{peak_gp:.2f} @ {peak_users} | {shed} | {other} | {eff*100:.0f}% |\n")
-        fh.write("\nEvery number left of \"Peak goodput\" comes from the same load step. The shed and\n"
-                 "transport counts are totals for the whole run. \"Worst sampled p95\" is the largest\n"
+                     f"{peak_gp:.2f} @ {peak_users} | {shed} | {http} | {other} | {eff} |\n")
+        fh.write("\nEvery number left of \"Peak goodput\" comes from the same load step. The three\n"
+                 "failure counts are totals for the whole run. \"Worst sampled p95\" is the largest\n"
                  "per-row 95th percentile inside that step, not the percentile of its raw samples.\n")
         if SKIPPED:
             fh.write("\nWindows dropped as not part of one contiguous run:\n")
@@ -257,7 +262,8 @@ def main():
     ax1.bar(pods, [r[1] for r in rows], color="tab:blue", alpha=0.7, label="max users at SLO")
     ax1.set_xlabel("Pods"); ax1.set_ylabel("Max sustainable users"); ax1.set_xticks(pods)
     ax2 = ax1.twinx(); ax2.plot(pods, [r[4] for r in rows], marker="s", color="tab:red", label="peak goodput")
-    ax2.plot(pods, [base_goodput * p for p in pods], ls="--", color="grey", label="ideal linear")
+    if base_goodput:
+        ax2.plot(pods, [base_goodput * p for p in pods], ls="--", color="grey", label="ideal linear")
     ax2.set_ylabel("Goodput (req/s)")
     ax1.set_title("Horizontal scaling: capacity vs replica count")
     h1, l1 = ax1.get_legend_handles_labels(); h2, l2 = ax2.get_legend_handles_labels(); ax1.legend(h1 + h2, l1 + l2, loc="upper left")

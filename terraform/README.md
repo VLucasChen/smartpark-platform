@@ -37,4 +37,10 @@ deployment (`name = "smartpark-tf"`), from one script that ran `destroy` however
   left in the project, the four APIs stayed enabled (`disable_on_destroy = false`), and the bucket and repository
   listings showed only what existed before.
 
-The cluster existed for under 20 minutes. Only the main pool was tested; `loadgen_nodes` has not been applied.
+The cluster existed for under 20 minutes.
+
+It was then used for real work: four more clusters on the same day, each with three service nodes and the tainted
+load-generator pool (`min_nodes = 3`, `max_nodes = 3`, `loadgen_nodes = 2`), for the liveness and capacity
+experiments in [docs/EXPERIMENTS.md](../docs/EXPERIMENTS.md). Each was destroyed by `terraform destroy` in the
+same script that created it, with a Cloud Scheduler job set to delete the cluster at a fixed time in case the
+script could not; that stop was needed once, and worked.

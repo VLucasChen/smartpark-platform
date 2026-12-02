@@ -1,0 +1,5 @@
+NAME                             READY   STATUS    RESTARTS       AGE   IP           NODE                                  NOMINATED NODE   READINESS GATES
+smartpark-api-78664f45fc-dntv6   1/1     Running   1 (2m4s ago)   19m   10.16.3.6    gke-smartpark-tf-main-efd4b8a4-r5l2   <none>           <none>
+smartpark-api-78664f45fc-jgnhv   1/1     Running   0              17m   10.16.3.8    gke-smartpark-tf-main-efd4b8a4-r5l2   <none>           <none>
+smartpark-api-78664f45fc-t8ckc   1/1     Running   0              17m   10.16.2.6    gke-smartpark-tf-main-efd4b8a4-5bmc   <none>           <none>
+smartpark-api-78664f45fc-vkbqr   1/1     Running   1 (73s ago)    18m   10.16.4.16   gke-smartpark-tf-main-efd4b8a4-k6ds   <none>           <none>

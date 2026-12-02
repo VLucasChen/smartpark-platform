@@ -143,13 +143,13 @@
         <div class="card"><h3>The first benchmark overstated capacity</h3>
           <p>From a laptop one pod held the service level at 141 req/s. Generated in the cluster it held it at 86 req/s.</p></div>
         <div class="card"><h3>Pods restarted under overload</h3>
-          <p>At four and eight pods. The validator rejected those runs. The cause is not confirmed; a starved liveness probe is the leading hypothesis.</p></div>
+          <p>A controlled rerun kept the evidence: the liveness probe killed two of four saturated pods. With a longer probe window the same load restarted none, at four pods or eight.</p></div>
         <div class="card"><h3>Each pod repeats detector work</h3>
           <p>A pod ran the detector on about as many images alone as in a group of four: roughly 40% to 65% of its CPU. That fits per-pod caches; it was not isolated.</p></div>
       </div>
-      <p class="note"><b>Not established:</b> the real capacity of two, four and eight pods, because those runs started above the
-        service level. ONNX Runtime and OpenVINO were not faster than PyTorch on the serving hardware. The method, the criteria
-        written before the runs and a cost overrun are in
+      <p class="note"><b>Capacity in the cluster:</b> 200, 300, 700 and 1,000 users for one, two, four and eight pods, so a pod
+        carries 125 to 200 users, and less when load arrives faster. ONNX Runtime and OpenVINO were not faster than PyTorch on
+        the serving hardware. The method, the criteria written before the runs and two cost overruns are in
         <a href="https://github.com/VLucasChen/smartpark-platform/blob/main/docs/EXPERIMENTS.md">docs/EXPERIMENTS.md</a>.</p>
     </section>
 
@@ -163,13 +163,15 @@
             <li>Graceful drain: an in-flight request survived a restart three times out of three</li>
             <li>Active users merged across pods as sets of ids: one pod saw 14 of 30 users, the merge reported 30, and a test with a user on two pods gets 2 where adding would say 3</li>
             <li>A result validator that rejects merged runs, gaps and overlaps, and flags points where the load generator may have been the limit</li>
+            <li>The cause of the restarts under overload, confirmed from the cluster's events and removed by a longer liveness probe</li>
+            <li>Infrastructure as code: the test clusters were created and destroyed with Terraform</li>
           </ul>
         </div>
         <div class="card">
           <h3>Not yet</h3>
           <ul>
-            <li>The real capacity of two, four and eight pods: the in-cluster runs started too high, and pods restarted at four and eight</li>
-            <li>Whether a shared cache or a sturdier liveness probe helps; the measurements point at both, and neither was tried</li>
+            <li>Whether a shared cache helps: capacity per pod falls as pods are added, and about half a pod's CPU repeats its neighbours' work</li>
+            <li>Capacity under other load shapes: each figure was measured once, with load rising by 50 to 200 users every two minutes</li>
             <li>A detector that works on new car parks: on two labelled datasets of car parks it has not seen, the supplied model found 1 to 2% of spaces (<a href="https://github.com/VLucasChen/smartpark-platform/blob/main/docs/EVALUATION.md">evaluation</a>)</li>
             <li>A shared cache across replicas, and a working layer-7 Ingress</li>
           </ul>
