@@ -18,6 +18,7 @@ Each entry has the evidence it rests on in [DECISIONS.md](DECISIONS.md), [EXPERI
 | 7 | Pods restarted under overload | Cause confirmed, fixed and re-measured |
 | 8 | A paid test cluster ran 3.5 hours longer than intended | Fixed, process changed; a later overrun was capped by the fix |
 | 9 | The result validator rejected two runs for the wrong reason | Fixed |
+| 10 | The Ingress had never worked, and nothing said so | Fixed and load-tested |
 
 ---
 
@@ -190,3 +191,28 @@ deleted afterwards. During one run the laptop lost its network and its local tim
 cluster on time. That run still overran its estimate by about AUD 1, because the stop had been set 1.5 hours out, and
 its load-test results were lost, because they were only copied out at the end. The runs after it copied results out
 after every step and set the stop about 15 minutes after the expected end.
+
+## 10. The Ingress had never worked, and nothing said so
+
+**Impact.** `k8s/ingress.yaml` was described as the fix for uneven load behind the layer-4 Service, but it never
+worked: in the original deployment its backend never became healthy, and that stayed an open limitation.
+
+**First failure, original deployment.** The manifest's comments record that Google's controller built the URL map,
+proxy and forwarding rule but never the backend service, and attribute it to a health-check port pinned in the
+BackendConfig. The port was removed. Whether that fixed it was never checked.
+
+**Second failure, this time.** On a fresh GKE 1.36 cluster the same manifest sat for 20 minutes with no address, no
+backend status and no events at all: not a failing load balancer, but one that was never started. The manifest
+chose its controller with `spec.ingressClassName: gce`. That field refers to an IngressClass object, this cluster
+had none, and GKE's controller left the Ingress alone without a word. With the annotation
+`kubernetes.io/ingress.class: gce` instead, the controller logged its first sync at once and the backends were
+healthy about nine minutes later. The original deployment, which ran the same field and did get a partial load
+balancer, was on an earlier GKE version, so the two behaved differently; why is not established.
+
+**Fix.** The manifest uses the annotation, and a manifest test fails if `ingressClassName` comes back. The working
+Ingress was then load-tested against the Service ([EXPERIMENTS.md](EXPERIMENTS.md), section 5): it balanced evenly
+but cost throughput, so it is not the default.
+
+**What it taught.** "No events" is a finding, not an absence of one: the first question is whether anything acted
+on the object at all. And a fix that is written down but never re-run, like the removed port, is still an open
+question.

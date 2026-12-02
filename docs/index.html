@@ -95,7 +95,7 @@
   <main>
     <div class="wrap shot">
       <img src="images/detection.jpg" alt="A car park seen from above, each bay boxed and labelled empty or occupied with a confidence score">
-      <p class="caption">One camera frame through the API: 47 free and 53 occupied bays, from the real model.</p>
+      <p class="caption">One camera frame through the API: 47 free and 53 occupied bays, from the real model at its default input size of 640 px (the deployed service uses 448, which counts 48 free on this frame).</p>
     </div>
 
     <section class="wrap">
@@ -127,8 +127,9 @@
         <source src="video/smartpark-pod.mp4" type="video/mp4">
         Your browser cannot play the video. <a href="video/smartpark-pod.mp4">Download it</a>.
       </video>
-      <p class="caption" style="margin:0 0 18px">100 seconds on a one-node GKE cluster created for the video and deleted afterwards: a pod starting with the real model,
-        its limits and probes, the web client, and three pods merging their user counts. Terminal output is real; the command is typed for the video and waits are cut.</p>
+      <p class="caption" style="margin:0 0 18px">105 seconds on a one-node GKE cluster created for the video and deleted afterwards: a pod starting with the real model,
+        its limits and probes, the web client, and three pods merging their user counts. Terminal output is real; the command is typed for the video and waits are cut.
+        Recorded on 1 December 2026, before the liveness probe was widened, so it shows the old 3 s, three-failure probe.</p>
       <div class="pair">
         <img src="images/web-light.jpg" alt="The web client in light mode: a schematic map of the car parks, the ranked list, an annotated frame and operations tiles" loading="lazy">
         <img src="images/web-dark.jpg" alt="The web client in dark mode with a filter keeping car parks with at least 30 free" loading="lazy">
@@ -165,6 +166,7 @@
             <li>A result validator that rejects merged runs, gaps and overlaps, and flags points where the load generator may have been the limit</li>
             <li>The cause of the restarts under overload, confirmed from the cluster's events and removed by a longer liveness probe</li>
             <li>Infrastructure as code: the test clusters were created and destroyed with Terraform</li>
+            <li>The layer-7 Ingress, which GKE had silently ignored: fixed, healthy on every pod, and load-tested against layer 4</li>
           </ul>
         </div>
         <div class="card">
@@ -173,7 +175,7 @@
             <li>Whether a shared cache helps: capacity per pod falls as pods are added, and about half a pod's CPU repeats its neighbours' work</li>
             <li>Capacity under other load shapes: each figure was measured once, with load rising by 50 to 200 users every two minutes</li>
             <li>A detector that works on new car parks: on two labelled datasets of car parks it has not seen, the supplied model found 1 to 2% of spaces (<a href="https://github.com/VLucasChen/smartpark-platform/blob/main/docs/EVALUATION.md">evaluation</a>)</li>
-            <li>A shared cache across replicas, and a working layer-7 Ingress</li>
+            <li>Layer-7 balancing in production: the Ingress now works and spreads requests evenly, but costs about a fifth of the throughput until caches are shared</li>
           </ul>
         </div>
       </div>

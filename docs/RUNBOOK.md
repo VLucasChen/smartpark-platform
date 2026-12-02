@@ -70,8 +70,8 @@ pip install -r requirements-dev.txt && pytest      # runs on the fake detector, 
 | `k8s/` | ConfigMap, Deployment (init container + probes + resources), Service, HPA, PDB, Ingress, workload identity; `k8s/experiments/` for the in-cluster load generator and the inference benchmark |
 | `terraform/` | The same infrastructure as `scripts/01_setup_gcp.sh`, as code; applied and destroyed once, see its README |
 | `locust/locustfile.py` | Load-generation script (+ optional step-load shape for benchmarking) |
-| `scripts/` | Numbered GCP scripts (setup → upload assets → build → deploy → benchmark → workload identity → in-cluster benchmark → liveness experiment), the result validator, plotting and per-pod analysis, and the detector evaluation (`acpds_*.py`, `cnr_prepare.py`) |
-| `results/` | Raw data behind every number in the docs: the first benchmark's Locust CSVs and plots, `incluster/` for the second, and `evaluation/` for the detector evaluation |
+| `scripts/` | Numbered GCP scripts (setup → upload assets → build → deploy → benchmark → workload identity → in-cluster benchmark → liveness and capacity experiment → Ingress experiment), the result validator, plotting and per-pod analysis, and the detector evaluation (`acpds_*.py`, `cnr_prepare.py`) |
+| `results/` | Raw data behind every number in the docs: the first benchmark's Locust CSVs and plots, `incluster/` for the second, `liveness/` and `ingress/` for the later experiments, and `evaluation/` for the detector evaluation |
 
 ## API
 
@@ -247,7 +247,8 @@ Interactive mode: `locust -f locust/locustfile.py --host http://<LB-IP>` then op
   the HPA, which averages across pods. A controlled A/B showed the skew is specific to
   scale-out - once two pods are running, work splits 8:6 either way - because existing
   keep-alive connections never migrate to a pod that appears later. The proper fix is L7
-  balancing (`k8s/ingress.yaml`). `SMARTPARK_MAX_REQUESTS_PER_CONNECTION` is an application-layer
+  balancing (`k8s/ingress.yaml`), which works but, measured, costs about a fifth of the throughput while the
+  caches are per pod (docs/EXPERIMENTS.md, section 5). `SMARTPARK_MAX_REQUESTS_PER_CONNECTION` is an application-layer
   mitigation that closes a connection after N responses; it is set to 0 (off) in `k8s/configmap.yaml`, and
   the benchmarks ran without it.
 * Car parks are simulated in-process; each pod owns "its" cameras (`camera_base_url = 127.0.0.1`).

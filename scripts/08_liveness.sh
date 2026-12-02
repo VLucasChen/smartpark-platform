@@ -15,6 +15,7 @@ source scripts/env.sh
 OUT=${OUT:-results/liveness}
 WORKERS=${WORKERS:-5}
 export STEP_SECONDS=${STEP_SECONDS:-120}
+export HOST=${HOST:-http://smartpark-api}      # where Locust sends the load; an Ingress IP for the L7 runs
 DEADLINE=${DEADLINE:-0}     # epoch seconds; 0 = none. Checked before every configuration.
 
 render() { sed -e "s|\${IMAGE}|$IMAGE|g" -e "s|\${ASSETS_BUCKET}|$ASSETS_BUCKET|g" "$1"; }
@@ -64,14 +65,23 @@ one() {   # name pods start step max liveness_timeout liveness_failures
   check_time "$name"
   mkdir -p "$d"
   echo "== $name: $pods pod(s), $start to $max users in steps of $step, liveness timeout $6 s x $7 failures"
-  echo "pods=$pods start=$start step=$step max=$max step_seconds=$STEP_SECONDS liveness_timeout=$6 liveness_failures=$7 image=$TAG" > "$d/config.txt"
+  echo "pods=$pods start=$start step=$step max=$max step_seconds=$STEP_SECONDS liveness_timeout=$6 liveness_failures=$7 image=$TAG host=$HOST workers=$WORKERS" > "$d/config.txt"
   kubectl scale deploy/smartpark-api --replicas="$pods"
   liveness "$6" "$7"
-  kubectl rollout restart deploy/smartpark-api          # every configuration starts on cold caches
+  # Every configuration starts on cold caches. A rolling restart needs a free slot for the surge
+  # pod; on a single full node, RESTART_BY_SCALE=1 replaces the pods by scaling to zero instead.
+  if [ "${RESTART_BY_SCALE:-0}" = 1 ]; then
+    kubectl scale deploy/smartpark-api --replicas=0
+    kubectl wait --for=delete pod -l app=smartpark --timeout=180s || true
+    kubectl scale deploy/smartpark-api --replicas="$pods"
+  else
+    kubectl rollout restart deploy/smartpark-api
+  fi
   kubectl rollout status deploy/smartpark-api --timeout=600s
-  sleep 20
+  # Behind an Ingress the load balancer has to register the new pods' addresses first.
+  sleep "${SETTLE_SECONDS:-20}"
   WORKERS=$WORKERS PODS=$pods START=$start STEP=$step MAX=$max \
-    envsubst '${WORKERS} ${PODS} ${START} ${STEP} ${MAX} ${STEP_SECONDS}' < k8s/experiments/master.yaml | kubectl apply -f -
+    envsubst '${WORKERS} ${PODS} ${START} ${STEP} ${MAX} ${STEP_SECONDS} ${HOST}' < k8s/experiments/master.yaml | kubectl apply -f -
   kubectl wait --for=condition=Ready pod/locust-master --timeout=180s
   until kubectl exec locust-master -- test -f /out/done 2>/dev/null; do
     [ "$(kubectl get pod locust-master -o jsonpath='{.status.phase}')" = Failed ] && {
@@ -111,3 +121,7 @@ run pods2    2 200 100 800  3 3
 # the first step is dropped as warm-up, so it must sit below the capacity being measured.
 run pods8    8 400 200 2000 10 6
 run pods4    4 200 100 800  10 6
+# Layer 4 against layer 7 (scripts/09_ingress.sh): the same load on three pods, below their capacity,
+# sent once through the Service and once through the Ingress, whose address 09 passes in HOST.
+run l4       3 100 100 400  10 6
+run l7       3 100 100 400  10 6

@@ -10,6 +10,7 @@ Each one guards something that was actually got wrong once and cost real time:
   every document in every file.
 * Wiring: the peer-discovery ConfigMap value must name a Service that exists, or the active-users count would
   quietly fall back to counting one pod.
+* Ingress class: GKE silently ignored an Ingress that named its class with `ingressClassName`.
 """
 
 import pathlib
@@ -118,3 +119,11 @@ def test_experiment_pods_are_pinned_and_guaranteed():
             assert image == "x" or (":" in image and not image.endswith(":latest")), f"{c['name']}: unpinned {image}"
             r = c["resources"]
             assert r["requests"] == r["limits"], f"{doc['metadata']['name']}/{c['name']} is not Guaranteed QoS"
+
+
+def test_ingress_names_its_class_in_a_way_gke_acts_on(objects):
+    # An Ingress with spec.ingressClassName: gce is ignored when no IngressClass of that name exists,
+    # and the GKE 1.36 cluster had none: the controller never built the load balancer and reported nothing.
+    ing = objects[("Ingress", "smartpark-api")]
+    assert ing["metadata"].get("annotations", {}).get("kubernetes.io/ingress.class") == "gce"
+    assert "ingressClassName" not in ing["spec"]

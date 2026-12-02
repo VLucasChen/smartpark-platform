@@ -15,6 +15,7 @@ G="--project $PROJECT_ID"
 OUT=${OUT:-results/incluster}
 WORKERS=${WORKERS:-5}
 export STEP_SECONDS=${STEP_SECONDS:-120}      # two cache TTLs per step, so each step sees refreshes
+export HOST=${HOST:-http://smartpark-api}      # where Locust sends the load; an Ingress IP for the L7 runs
 # Wait for a pod to write its done-file; stop at once if the pod fails instead of waiting for ever.
 wait_done() {   # pod file [every]
   until kubectl exec "$1" -- test -f "$2" 2>/dev/null; do
@@ -61,7 +62,7 @@ one() {   # pods start step max
   kubectl get pods -l app=smartpark -o wide > "$OUT/pods_${pods}_placement.txt"
   sleep 20
   WORKERS=$WORKERS PODS=$pods START=$start STEP=$step MAX=$max \
-    envsubst '${WORKERS} ${PODS} ${START} ${STEP} ${MAX} ${STEP_SECONDS}' < k8s/experiments/master.yaml | kubectl apply -f -
+    envsubst '${WORKERS} ${PODS} ${START} ${STEP} ${MAX} ${STEP_SECONDS} ${HOST}' < k8s/experiments/master.yaml | kubectl apply -f -
   kubectl wait --for=condition=Ready pod/locust-master --timeout=180s
   until kubectl exec locust-master -- test -f /out/done 2>/dev/null; do
     [ "$(kubectl get pod locust-master -o jsonpath='{.status.phase}')" = Failed ] && {

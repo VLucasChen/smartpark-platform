@@ -23,7 +23,7 @@ spec:
       args:
         - >-
           locust -f /locust/locustfile.py --master --headless --expect-workers ${WORKERS}
-          --host http://smartpark-api --csv /out/pods_${PODS} --csv-full-history --only-summary;
+          --host ${HOST} --csv /out/pods_${PODS} --csv-full-history --only-summary;
           touch /out/done; sleep 3600
       env:
         - {name: LOCUST_FAST, value: "1"}

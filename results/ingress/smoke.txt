@@ -1,0 +1,2 @@
+consecutive 200s from /readyz: 10
+{"uuid":"ingress-check","status":"success","msg":"success","speed_inference":"2085.0 ms","requested_n":3,"returned_n":3,"queried_carparks":6,"cached":false,"results":[{"carpark_id":"CBD_007","name":"La Trobe Street East","available_spaces":101,"occupied_spaces":0,"confidence_score":0.92},{"carpark_id":"CBD_018","name":"Docklands Street East","available_spaces":37,"occupied_spaces":64,"confidence_score":0.902},{"carpark_id":"CBD_002","name":"Bourke Street East","available_spaces":36,"occupied_spaces":4,"confidence_score":0.908}]}

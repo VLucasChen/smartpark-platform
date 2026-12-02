@@ -1,0 +1,18 @@
+== k8s1-06a6ca45-default-smartpark-api-l7-80-795d51cd
+---
+backend: https://www.googleapis.com/compute/v1/projects/PROJECT_ID/zones/australia-southeast1-a/networkEndpointGroups/k8s1-06a6ca45-default-smartpark-api-l7-80-795d51cd
+status:
+  healthStatus:
+  - healthState: HEALTHY
+    instance: https://www.googleapis.com/compute/v1/projects/PROJECT_ID/zones/australia-southeast1-a/instances/gke-smartpark-tf-main-0dbfd21a-66n1
+    ipAddress: 10.52.0.19
+    port: 8000
+  - healthState: HEALTHY
+    instance: https://www.googleapis.com/compute/v1/projects/PROJECT_ID/zones/australia-southeast1-a/instances/gke-smartpark-tf-main-0dbfd21a-66n1
+    ipAddress: 10.52.0.20
+    port: 8000
+  - healthState: HEALTHY
+    instance: https://www.googleapis.com/compute/v1/projects/PROJECT_ID/zones/australia-southeast1-a/instances/gke-smartpark-tf-main-0dbfd21a-66n1
+    ipAddress: 10.52.0.21
+    port: 8000
+  kind: compute#backendServiceGroupHealth

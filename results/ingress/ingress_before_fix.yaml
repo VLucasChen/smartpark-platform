@@ -1,0 +1,21 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  annotations:
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"networking.k8s.io/v1","kind":"Ingress","metadata":{"annotations":{},"name":"smartpark-api","namespace":"default"},"spec":{"defaultBackend":{"service":{"name":"smartpark-api-l7","port":{"number":80}}},"ingressClassName":"gce"}}
+  creationTimestamp: "2026-12-02T14:33:32Z"
+  generation: 1
+  name: smartpark-api
+  namespace: default
+  resourceVersion: "1796222012295807012"
+  uid: 48f3e16a-3b13-414a-a830-9fd76848f41c
+spec:
+  defaultBackend:
+    service:
+      name: smartpark-api-l7
+      port:
+        number: 80
+  ingressClassName: gce
+status:
+  loadBalancer: {}

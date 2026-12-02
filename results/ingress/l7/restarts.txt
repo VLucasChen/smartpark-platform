@@ -1,0 +1,3 @@
+smartpark-api-68bdd4cb45-dknd7 restarts=0 last= exit= at=
+smartpark-api-68bdd4cb45-lxcfs restarts=0 last= exit= at=
+smartpark-api-68bdd4cb45-t8k6f restarts=0 last= exit= at=

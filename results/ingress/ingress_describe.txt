@@ -1,0 +1,23 @@
+Name:             smartpark-api
+Labels:           <none>
+Namespace:        default
+Address:          34.128.161.220
+Ingress Class:    <none>
+Default backend:  smartpark-api-l7:80 (10.52.0.19:8000,10.52.0.20:8000,10.52.0.21:8000)
+Rules:
+  Host        Path  Backends
+  ----        ----  --------
+  *           *     smartpark-api-l7:80 (10.52.0.19:8000,10.52.0.20:8000,10.52.0.21:8000)
+Annotations:  ingress.kubernetes.io/backends: {"k8s1-06a6ca45-default-smartpark-api-l7-80-795d51cd":"HEALTHY"}
+              ingress.kubernetes.io/forwarding-rule: k8s2-fr-7gurr84c-default-smartpark-api-lzyy66y6
+              ingress.kubernetes.io/target-proxy: k8s2-tp-7gurr84c-default-smartpark-api-lzyy66y6
+              ingress.kubernetes.io/url-map: k8s2-um-7gurr84c-default-smartpark-api-lzyy66y6
+              kubernetes.io/ingress.class: gce
+Events:
+  Type    Reason     Age                  From                     Message
+  ----    ------     ----                 ----                     -------
+  Normal  Sync       3m56s                loadbalancer-controller  UrlMap "k8s2-um-7gurr84c-default-smartpark-api-lzyy66y6" created
+  Normal  Sync       3m52s                loadbalancer-controller  TargetProxy "k8s2-tp-7gurr84c-default-smartpark-api-lzyy66y6" created
+  Normal  Sync       3m33s                loadbalancer-controller  ForwardingRule "k8s2-fr-7gurr84c-default-smartpark-api-lzyy66y6" created
+  Normal  IPChanged  3m32s                loadbalancer-controller  IP is now 34.128.161.220
+  Normal  Sync       21s (x6 over 5m48s)  loadbalancer-controller  Scheduled for sync

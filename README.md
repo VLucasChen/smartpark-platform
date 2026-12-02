@@ -34,7 +34,7 @@ answering hundreds of users at once depends on caching, load shedding, autoscali
 
 <p align="center">
   <img src="docs/images/detection.jpg" width="85%" alt="A car park seen from above, each bay boxed and labelled empty or occupied with a confidence score">
-  <br><sub>One camera frame through <code>GET /api/annotate-carpark</code>: 47 free and 53 occupied bays, from the real model.</sub>
+  <br><sub>One camera frame through <code>GET /api/annotate-carpark</code>: 47 free and 53 occupied bays, from the real model at its default input size of 640 px (the deployed service uses 448, which counts 48 free on this frame).</sub>
 </p>
 
 ## Architecture
@@ -57,8 +57,8 @@ answering hundreds of users at once depends on caching, load shedding, autoscali
 ## Screens
 
 <p align="center">
-  <a href="https://vlucaschen.github.io/smartpark-platform/video/smartpark-pod.mp4"><img src="docs/images/pod-poster.jpg" width="85%" alt="Play the 100-second recording: a pod starting on GKE, its resource limits, the web client running the real model, and three pods merging their user counts"></a>
-  <br><sub>Watch the 100-second recording of the real deployment: a pod starting on GKE with the real model, its limits and probes, the web client, and three pods merging their user counts. It was recorded on a one-node cluster created for the video and deleted afterwards. The terminal output is real; the command line is typed for the video and waits are cut. The page is opened through <code>kubectl port-forward</code>, because the browser used for the capture will not open a plain-http page on a remote address.</sub>
+  <a href="https://vlucaschen.github.io/smartpark-platform/video/smartpark-pod.mp4"><img src="docs/images/pod-poster.jpg" width="85%" alt="Play the 105-second recording: a pod starting on GKE, its resource limits, the web client running the real model, and three pods merging their user counts"></a>
+  <br><sub>Watch the 105-second recording of the real deployment: a pod starting on GKE with the real model, its limits and probes, the web client, and three pods merging their user counts. It was recorded on a one-node cluster created for the video and deleted afterwards. The terminal output is real; the command line is typed for the video and waits are cut. It was recorded on 1 December 2026, before the liveness probe was widened, so the probe settings it shows are the old 3 s and three failures. The page is opened through <code>kubectl port-forward</code>, because the browser used for the capture will not open a plain-http page on a remote address.</sub>
 </p>
 
 <p align="center">
@@ -132,6 +132,11 @@ What it found, with the evidence and the criteria in [docs/EXPERIMENTS.md](docs/
   and kept the events: with a 3 s timeout and three failures, two pods were killed by the kubelet with
   `failed liveness probe` and exited cleanly; with 10 s and six failures, none were, at four pods or at eight. The
   longer window is now the shipped one.
+- **Layer 7 balances evenly but, here, costs throughput.** The Ingress had never worked. On a current GKE cluster it was silently
+  ignored, because it named its class with a field that needs an IngressClass the cluster did not have. Fixed, it spread requests
+  across three pods within 12% of each other, against up to 78% behind the layer-4 Service, but delivered about a
+  fifth less throughput, because each user's requests now land on pods whose per-user cache has not seen them.
+  The deployment stays on layer 4 until the caches are shared.
 - **My validator once rejected two runs for the wrong reason.** It counted every failure that was not a 503 as "no
   HTTP response", but most were 502s the service itself sent. It now splits failures three ways
   ([POSTMORTEMS.md](docs/POSTMORTEMS.md), entry 9).
@@ -207,8 +212,8 @@ answers 404; `/readyz` works.
   returns 502s, a failure that real cameras elsewhere would not cause.
 - **Capacities are for one load shape.** Each was measured once, with load rising by 50 to 200 users every two
   minutes; a steeper ramp gives less.
-- The cluster ran in one zone, and the layer-7 Ingress included in `k8s/` never became healthy, so the deployment uses
-  an L4 load balancer.
+- The cluster ran in one zone. The deployment uses the layer-4 load balancer, which balances connections rather than
+  requests; the layer-7 Ingress in `k8s/` works but is slower while caches are per pod.
 - The frame cache behind `/api/annotate-carpark` was added after the laptop benchmark, so that run does not include it.
 
 The camera frames shown are from the PKLot dataset (Almeida et al., 2015). The training notebook I was given builds the

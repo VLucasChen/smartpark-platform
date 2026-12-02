@@ -11,6 +11,12 @@
 # annotation below) it targets pod IPs directly instead of hopping via a node
 # port, so kube-proxy is out of the data path and the LB's own health checks
 # and utilisation signals apply per pod.
+#
+# Measured (docs/EXPERIMENTS.md, section 5): it works, and spreads three pods'
+# requests within 12% of each other, but delivered about a fifth less throughput
+# than the Service, because per-request balancing scatters each user across pods
+# whose per-user caches have not seen them. The deployment does not use it until
+# the caches are shared.
 # ---------------------------------------------------------------------------
 apiVersion: cloud.google.com/v1
 kind: BackendConfig
@@ -55,8 +61,13 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: smartpark-api
+  annotations:
+    # The annotation, not `spec.ingressClassName: gce`. The cluster had no IngressClass named
+    # gce, and an Ingress naming one that does not exist was silently ignored: on GKE 1.36 it
+    # sat for 20 minutes with no address, no backends and no events. Switching to
+    # this annotation made the controller pick it up at once (docs/EXPERIMENTS.md, section 5).
+    kubernetes.io/ingress.class: gce
 spec:
-  ingressClassName: gce
   defaultBackend:
     service:
       name: smartpark-api-l7

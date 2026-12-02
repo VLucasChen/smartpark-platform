@@ -1,15 +1,17 @@
 # Experiments after the first benchmark
 
-The first benchmark ([DECISIONS.md](DECISIONS.md#what-the-final-run-measured)) left three questions open. This page records how each
-was tested and what came out, including where the answer is "not established". The criteria were written
-before the runs. Raw data is in [`results/incluster/`](../results/incluster/).
+The first benchmark ([DECISIONS.md](DECISIONS.md#what-the-final-run-measured)) left three questions open, and testing them raised
+two more. This page records how each was tested and what came out, including where the answer is "not
+established". The criteria were written before the runs. Raw data is in [`results/incluster/`](../results/incluster/),
+[`results/liveness/`](../results/liveness/) and [`results/ingress/`](../results/ingress/).
 
 **Summary.** The in-cluster load changed the picture. One pod meets the service level up to about 200 users,
 not 330. The first in-cluster runs at two, four and eight pods started too high to find their capacity, and at
 four and eight pods the pods restarted under overload. Later runs (section 4) found the cause of the restarts,
 the liveness probe, fixed it, and measured all four capacities: 200, 300, 700 and 1,000 users for 1, 2, 4 and 8
-pods. Faster inference runtimes did not help on the target hardware. A pod spends about half its CPU on detector
-work that the other pods repeat.
+pods. The layer-7 Ingress, which had never worked, was found to be ignored by GKE and fixed (section 5); it spreads
+requests evenly but costs throughput while caches are per pod. Faster inference runtimes did not help on the
+target hardware. A pod spends about half its CPU on detector work that the other pods repeat.
 
 ## 1. What is the real capacity of 2, 4 and 8 pods?
 
@@ -179,6 +181,59 @@ none.
 truly hung is restarted after 90 s instead of 45 s; readiness is unchanged and still stops traffic to a pod that
 cannot answer.
 
+## 5. Does the layer-7 Ingress work, and does it spread load better?
+
+**Why it was open.** Behind the layer-4 Service, which picks a pod once per connection, the busiest of four
+pods took twice the requests of the quietest (section 2). The fix on paper is `k8s/ingress.yaml`, a Google HTTP
+load balancer that balances per request, but in an earlier deployment its backend never became healthy.
+
+**Method.** `scripts/09_ingress.sh` on a cluster made with `terraform/`: one service node with three pods, one
+load node. It applies the Ingress, runs a load through the Service while Google builds the load balancer, waits
+for every backend to report `HEALTHY`, requires ten consecutive 200s from `/readyz` through the load balancer, and
+then runs the same load through it: 100 to 400 users in steps of 100, 120 s each, fresh pods each time. Each pod's
+request count is recorded every step.
+
+**Criteria.** The Ingress works if it gets an address, its backends report healthy and it answers. It spreads load
+better if the pods' request counts are closer together than behind the Service, at no cost in throughput.
+
+**Why it did not work here.** After 20 minutes the Ingress had no address, no backend status and not a single
+event: GKE's controller had never picked it up. The manifest named its class with `spec.ingressClassName: gce`,
+and this cluster (GKE 1.36) had no IngressClass of that name. The original deployment had failed differently, with
+a partly built load balancer ([POSTMORTEMS.md](POSTMORTEMS.md), entry 10). Replacing the field with the
+annotation `kubernetes.io/ingress.class: gce` made the controller act at once, and the backends were healthy
+about nine minutes later. The change was made by hand mid-run (the manifest before it is in
+`results/ingress/ingress_before_fix.yaml`); `k8s/ingress.yaml` now uses the annotation, and a manifest test
+fails on the old form.
+
+**Result.**
+
+| | Layer 4 (Service) | Layer 7 (Ingress) |
+|---|---|---|
+| Spread of requests across the three pods, per step | coefficient of variation 0.03 to 0.24; busiest up to 1.78 times the quietest | 0.00 to 0.04; busiest at most 1.12 times |
+| Goodput at 200 / 300 / 400 users | 96.2 / 117.4 / 110.8 req/s | 74.6 / 90.9 / 92.9 req/s |
+| Average latency at 200 / 300 / 400 users | 139 / 649 / 1,681 ms | 618 / 1,374 / 2,316 ms |
+| Median latency, whole run | 9 ms | 14 ms |
+| `/api/ops/active-users` average (never runs the model) | 129 ms | 128 ms |
+| `find-carparks` 95th percentile, whole run | 6.9 s | 10 s |
+| Per-user cache hit rate | 21% to 22% | 8% to 9% |
+| Images the detector ran, all pods | 1,960 | 1,971 |
+| Failures | none but shedding: 23 requests shed | at most 0.4% per step: 74 requests shed |
+
+- **The Ingress works.** Address, healthy backends on all three pods, ten consecutive 200s, and a full load run
+  through it with no restarts and no failure that was not a 503.
+- **It spreads requests almost perfectly,** as intended.
+- **But in this design it costs about a fifth of the throughput.** The load balancer itself is not the cost: the
+  endpoint that never runs the model took the same 128 ms either way, and the median rose by 5 ms. The cost is in
+  the tail, the requests that wait for the model. Balancing per request sends one user's repeated requests to
+  different pods, and the per-user cache lives in each pod, so its hit rate fell from 22% to 8% and more requests
+  joined the queue for the detector. The detector ran on the same number of images; more requests waited on it.
+- **Decision: the deployment stays on the Service.** Per-request balancing pays off only once the caches are
+  shared across pods, which is the same change section 2 points to. Until then, uneven load is the cheaper
+  problem.
+- **Limits.** One run of each, on three pods, below their capacity. The layer-7 run's top step is flagged by the
+  validator as possibly limited by the offered load. Locust ran inside the cluster and reached the load balancer
+  through its public address, which is not the path of a user on the internet.
+
 ## Cost
 
 The cluster (five `e2-standard-4` nodes, about AUD 1.46 an hour including the management fee) ran from about
@@ -204,6 +259,11 @@ overstates slightly because the nodes are not all up for that whole time, and no
 | Four pods from 200 users | 13:20 to 14:01 | AUD 1.0 |
 | Total | | about AUD 6.4 |
 
+The Ingress run of section 5 used a smaller cluster, one service node and one load node, from 14:23 to 15:25:
+about AUD 0.7 including the HTTP load balancer, by the same method. Its cleanup deleted the Ingress before the
+cluster, because the load balancer it creates lives outside the cluster, and the leftover check covered the URL
+map, proxy, backend service, health check, network endpoint group and firewall rules as well.
+
 The first eight-pod attempt overran its estimate of AUD 1 to 1.5. The laptop lost its network mid-run and its
 local timers stopped; the scheduler deleted the cluster on time, but it had been set 1.5 hours out, and the load
 test's results, which were only copied at the end, were lost with the cluster. The runs after it copied the
@@ -215,5 +275,7 @@ results out after every step and set the scheduler about 15 minutes after the ex
   two, four and eight pod rows were lower bounds, as stated. Measured in the cluster, a pod carries 125 to 200
   users at the service level.
 - The restarts under overload were the liveness probe, and the relaxed probe removes them.
-- The leading cost on a pod is duplicated detection. A cache shared across replicas is the fix to test next;
-  it has not been tried, so there is no claim here that it helps.
+- The Ingress works now, and balances requests evenly, but loses about a fifth of the throughput because each
+  pod's caches stop matching the traffic it gets. The deployment stays on the layer-4 Service.
+- The leading cost on a pod is duplicated detection, and it is also what makes the Ingress expensive. A cache
+  shared across replicas is the fix to test next; it has not been tried, so there is no claim here that it helps.
