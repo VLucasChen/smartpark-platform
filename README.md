@@ -58,14 +58,14 @@ answering hundreds of users at once depends on caching, load shedding, autoscali
 
 <p align="center">
   <a href="https://vlucaschen.github.io/smartpark-platform/video/smartpark-pod.mp4"><img src="docs/images/pod-poster.jpg" width="85%" alt="Play the 105-second recording: a pod starting on GKE, its resource limits, the web client running the real model, and three pods merging their user counts"></a>
-  <br><sub>Watch the 105-second recording of the real deployment: a pod starting on GKE with the real model, its limits and probes, the web client, and three pods merging their user counts. It was recorded on a one-node cluster created for the video and deleted afterwards. The terminal output is real; the command line is typed for the video and waits are cut. It was recorded on 1 December 2026, before the liveness probe was widened, so the probe settings it shows are the old 3 s and three failures. The page is opened through <code>kubectl port-forward</code>, because the browser used for the capture will not open a plain-http page on a remote address.</sub>
+  <br><sub>Watch the 105-second recording of the real deployment: a pod starting on GKE with the real model, its limits and probes, the web client, and three pods merging their user counts. It was recorded on a one-node cluster created for the video and deleted afterwards. The terminal output is real; the command line is typed for the video and waits are cut. The page is opened through <code>kubectl port-forward</code>, because the browser used for the capture will not open a plain-http page on a remote address.</sub>
 </p>
 
 <p align="center">
   <img src="docs/images/web-light.jpg" width="49%" alt="The web client in light mode: a schematic map of the car parks, the ranked list, an annotated camera frame and the operations tiles">
   <img src="docs/images/web-dark.jpg" width="49%" alt="The same page in dark mode with a filter keeping car parks with at least 30 free">
 </p>
-<p align="center"><sub>The web client served by the API, running in Docker with the real model. Every number on the page comes from the API.</sub></p>
+<p align="center"><sub>The web client served by the API, running in Docker with the real model. Every number on the page comes from the API.<br>Left: the default view in light mode. Right: the same page in dark mode, with the filter set to keep car parks with at least 30 free; the map dims the ones it hides.</sub></p>
 
 The client is three static files with no build step. A schematic map shows every car park as a block, coloured by how
 full it is, and the ranked list sits beside it. Choosing a car park on the map or in the list shows the camera frame
