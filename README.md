@@ -36,7 +36,7 @@ answering hundreds of users at once depends on caching, load shedding, autoscali
 
 ## Highlights
 
-- Detection cache hit rate from 47% to 94% and throughput up 3.2x, by raising the TTL to 60 s with single-flight.
+- Detection cache hit rate from 47% to 94% and throughput up 3.2x, by raising the cache TTL from 10 s to 60 s.
 - Inference from 1019.9 to 471.1 ms per image, after finding that ultralytics silently reset the torch thread count.
 - Load-tested from inside the cluster: 200 to 1,000 users for 1 to 8 pods, with a validator that rejects unsound result sets.
 - Pod restarts under overload traced to the liveness probe and fixed by changing only the probe, confirmed by a controlled rerun.
@@ -89,9 +89,11 @@ calls.
 The numbers below were chosen by measuring alternatives on the deployed service, and the last two entries are design
 choices with the test or run that checks them; [DECISIONS.md](docs/DECISIONS.md) has the evidence for each.
 
-- **Cache detections for 60 s, with single-flight.** Raising the detection TTL from 10 s to 60 s took the hit rate from
-  47% to 94% and throughput 3.2x. The design target is that the detector's work depends on *car parks / TTL*
+- **Cache detections for 60 s.** Raising the detection TTL from 10 s to 60 s took the hit rate from 47% to 94% and
+  throughput 3.2x on one pod. The design target is that the detector's work depends on *car parks / TTL*
   rather than on traffic: 0.33 images a second for 20 car parks at 60 s, or at most 0.67 if each car park's annotated frame is detected as well.
+- **Share one inference between concurrent requests (single-flight).** Measured separately from the TTL: 12
+  concurrent requests ran 8 inferences, against 24 without it.
 - **Shed load instead of queueing.** A limit of 16 in flight failed 3.0% of requests under load and 32 failed none. The
   slot is held until the worker thread really finishes, because cancelling an `await` does not stop a running thread.
 - **Bound memory by chunking.** A 20-image pass at the default input size of 640 was OOM-killed at 1.5 GiB, which a

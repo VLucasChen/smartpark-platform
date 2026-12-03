@@ -104,7 +104,7 @@
         hundreds of users at once is a serving problem, solved with these measured decisions.</p>
       <div class="grid3">
         <div class="card"><div class="num">3.2x</div><h3>Throughput from caching</h3>
-          <p>A 60 s detection cache with single-flight took the hit rate from 47% to 94%. Cost follows car parks, not traffic.</p></div>
+          <p>Raising the detection cache's TTL from 10 s to 60 s took the hit rate from 47% to 94% on one pod. Cost follows car parks, not traffic. Single-flight, measured separately, lets concurrent requests share one inference.</p></div>
         <div class="card"><div class="num">0%</div><h3>Failures with load shedding</h3>
           <p>Beyond 32 requests in flight the pod answers 503 with Retry-After at once. In a one-pod overload test, a limit of 32 failed no requests and 16 failed 3.0%.</p></div>
         <div class="card"><div class="num">2.17x</div><h3>Faster after a silent bug</h3>
