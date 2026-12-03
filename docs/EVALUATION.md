@@ -85,8 +85,7 @@ median width of the boxes the model draws on PKLot frames at the same setting.
 - **The failure is in finding spaces, not in telling full from empty.** Where the model did draw a box, it was right
   91 to 99% of the time. It misses almost every space on cameras it has not seen.
 - **It is not only the viewpoint.** CNR-EXT is shot from buildings at an oblique angle, much like PKLot, and the
-  model fails there as well. A four-epoch fine-tune on three camera views has learned those views, not parking
-  spaces in general.
+  model fails there as well.
 - **For the service:** it is a working system around a model that only works on its training cameras. Deploying it
   to a new car park needs labelled images from that car park and retraining, not configuration.
 - **For the earlier tuning:** choosing the input size and threshold by agreement between resolutions was correct for

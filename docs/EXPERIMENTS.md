@@ -43,7 +43,7 @@ decides the row; otherwise the generator, not the service, may be the limit.
   said 330. User counts are not comparable between the two, because a laptop's network delay lowers how fast a
   closed-loop user can ask; goodput is. One pod's peak goodput was 141 req/s from the laptop and 108 req/s here.
   The two runs also differ in code (the frame cache was added in between), client library and step length, so
-  the gap cannot be assigned to one cause.
+  the two figures are not directly comparable.
 - **The two, four and eight pod rows are empty because I started them too high.** The lowest step run was
   already past the service level. The start points were chosen from the laptop numbers, which overstated per-pod
   capacity. The capacities were measured later, from lower starts (below).

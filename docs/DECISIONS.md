@@ -24,7 +24,7 @@ still evidence; a single number the evidence cannot distinguish is not claimed a
 | Chain | Cost scales with pixel count, so input size is the cheapest lever that needs no code change. The candidates are 320, 352, 384, 416, 448, 480, 512, 544, 576, 608, 640 |
 | Measured | Five disjoint sets of 20 images, thread count pinned, against the 640 reference: 416 = 323 ms and 2.31 % count drift; **448 = 350 ms and 0.11 %**; 480 = 413 ms and 1.88 %; 512 = 444 ms and 0.30 %; 640 = 734 ms |
 | Why not 512 | 448 is both more accurate on the drift measure and 21 % faster, so it dominates |
-| Why not 416 or 480 | Both drift more than ten times as much as 448. The curve is **not monotone in size**, which is observed and not explained |
+| Why not 416 or 480 | Both drift more than ten times as much as 448 |
 
 ### `torch_threads: 1`
 

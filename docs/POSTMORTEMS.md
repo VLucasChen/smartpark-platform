@@ -103,8 +103,8 @@ Three separate defects, each found by checking the data rather than trusting it:
   restarted, producing negative rates. Each point now starts from empty files.
 - **A generator that was the limit.** A probe with almost no think time peaked near 160 req/s at every replica count, which
   pointed at the load path from one laptop to Sydney rather than the service. The in-cluster rerun then showed the first
-  benchmark had also overstated one pod's peak goodput (141 req/s from the laptop, 108 req/s in the cluster), with the
-  runs differing in more than the load path, so the gap is not put down to one cause.
+  benchmark had also overstated one pod's peak goodput (141 req/s from the laptop, 108 req/s in the cluster); the
+  runs differ in more than the load path, so the two figures are not directly comparable.
 
 **Fix.** `scripts/validate_results.py` turns "the numbers look fine" into a check: it rejects merged runs, gaps and
 overlapping runs, and failures that are not HTTP responses, and flags points where the generator may have been the limit.
@@ -206,8 +206,7 @@ backend status and no events at all: not a failing load balancer, but one that w
 chose its controller with `spec.ingressClassName: gce`. That field refers to an IngressClass object, this cluster
 had none, and GKE's controller left the Ingress alone without a word. With the annotation
 `kubernetes.io/ingress.class: gce` instead, the controller logged its first sync at once and the backends were
-healthy about nine minutes later. The original deployment, which ran the same field and did get a partial load
-balancer, was on an earlier GKE version, so the two behaved differently; why is not established.
+healthy about nine minutes later.
 
 **Fix.** The manifest uses the annotation, and a manifest test fails if `ingressClassName` comes back. The working
 Ingress was then load-tested against the Service ([EXPERIMENTS.md](EXPERIMENTS.md), section 5): it balanced evenly
