@@ -137,11 +137,28 @@ Without the weights: `SMARTPARK_DETECTOR_BACKEND=fake uvicorn app.main:app`.
 gcloud auth login
 export PROJECT_ID=<your-gcp-project>
 ./scripts/01_setup_gcp.sh        # APIs, Artifact Registry, GCS bucket, zonal GKE cluster (e2-standard-4, autoscaling 1–3 nodes)
-./scripts/02_upload_assets.sh    # model.pt + images.tar.gz → public-read bucket
+./scripts/02_upload_assets.sh    # model.pt + images.tar.gz → the (private) bucket
 ./scripts/03_build_image.sh      # Cloud Build → Artifact Registry (≈8 min)
 ./scripts/04_deploy.sh           # ConfigMap + Deployment + Service + PDB, prints the LB IP
 WITH_HPA=1 ./scripts/04_deploy.sh  # add the HorizontalPodAutoscaler (CPU 60 %, 1–8 pods)
 ```
+
+### The assets bucket is private
+
+The model weights were provided to me and are not mine to publish, so `scripts/02_upload_assets.sh` leaves the
+bucket private. (An earlier deployment made it world-readable, because the shipped init container is a plain `curl`
+with no credentials; it was made private on 3 December 2026.) The shipped init container therefore cannot fetch
+from it as it is. Two ways to deploy:
+
+- **Workload Identity (the private way).** After `04_deploy.sh`, run `PROJECT_ID=... ./scripts/06_workload_identity.sh`.
+  It gives the pods a read-only Google service account for this bucket, swaps the init container for one that
+  uses it, and restarts the Deployment. The script is in the repository but has not been run since the bucket
+  was made private, and Terraform does not enable Workload Identity on the cluster it creates, so treat the path
+  as untested on a current GKE version.
+- **Temporarily public.** `PUBLIC_READ=1 ./scripts/02_upload_assets.sh`, then revoke it as soon as the pods are
+  up. Only for files you are allowed to publish.
+
+If the camera images are ever real, the bucket must stay private.
 
 Useful commands:
 

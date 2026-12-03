@@ -1,14 +1,13 @@
 # ---------------------------------------------------------------------------
-# Private assets bucket via Workload Identity — the production alternative to the
-# public-read bucket used in this project.
+# Private assets bucket via Workload Identity: how the pods read the bucket.
 #
-# Why the default is a public bucket: the init container is a 9 MB `curlimages/curl`
-# with no cloud SDK, so a credential-free HTTPS GET is the simplest thing that works,
-# and neither the PKLot dataset nor the fine-tuned weights are sensitive. That is a
-# deliberate, documented trade-off — not an oversight.
+# The project first used a public-read bucket: the init container is a 9 MB `curlimages/curl`
+# with no cloud SDK, so a credential-free HTTPS GET was the simplest thing that worked, and the
+# PKLot images are public. But the weights were provided to me and are not mine to publish, so the
+# bucket was made private on 3 December 2026, and anything that reads it now authenticates.
 #
-# Why you would not ship it that way: anyone who learns the bucket name can download
-# your model, and there is no audit trail of who did. Workload Identity fixes both by
+# Why not public: anyone who learns the bucket name can download the model, and there is no
+# audit trail of who did. Workload Identity fixes both by
 # letting the pod authenticate as a Google service account with read-only access,
 # without a downloaded key file.
 #

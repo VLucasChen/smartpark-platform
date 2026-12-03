@@ -40,7 +40,7 @@ data:
   # Active-users fan-out: the headless Service above resolves to every ready pod, so the
   # operator's query merges all replicas' request logs instead of answering from one.
   SMARTPARK_PEER_SERVICE: "smartpark-api-peers.default.svc.cluster.local"
-  # Where the init container fetches runtime assets from (public-read GCS bucket).
+  # Where the init container fetches runtime assets from (GCS bucket). The shipped init container fetches by plain HTTPS, so it needs the bucket to be readable; see docs/RUNBOOK.md for the private path.
   ASSETS_BASE_URL: "https://storage.googleapis.com/${ASSETS_BUCKET}"
   # Change this (then `kubectl rollout restart deploy/smartpark-api`) to ship a new model
   # without rebuilding the image. Verified on the live cluster - see docs/RUNBOOK.md.

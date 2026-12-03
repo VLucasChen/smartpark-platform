@@ -24,6 +24,9 @@ service pod lands there), with five workers of one CPU each, using the same task
 Service pods keep the production shape: 1 vCPU and 1.5 GiB, requests equal to limits, three per node on three
 nodes. Each configuration restarts its pods, so every run starts on cold caches. Steps last 120 s, twice the
 detection cache's 60 s TTL, and the first step of each run is dropped as warm-up.
+The pods fetched the model from the assets bucket by plain HTTPS, which at the time of these runs was readable by
+anyone; the bucket is private now, so rerunning the scripts needs one of the two routes in
+[RUNBOOK.md](RUNBOOK.md#the-assets-bucket-is-private).
 
 **Criteria.** Same service level as before: at most 1% failures and at most 4 s average latency. A run counts
 only if `scripts/validate_results.py` passes and no load worker sat above 70% of its CPU at the step that

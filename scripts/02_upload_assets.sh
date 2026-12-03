@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Upload the model weights and the image dataset to the assets bucket (public-read).
+# Upload the model weights and the image dataset to the assets bucket. The bucket stays private; the pods
+# read it with Workload Identity (scripts/06_workload_identity.sh). PUBLIC_READ=1 makes it world-readable,
+# which lets the 9 MB curl init container fetch the files with no credentials: only ever for files you are
+# allowed to publish, and revoke it afterwards.
 # Usage: ./scripts/02_upload_assets.sh [path/to/model.pt] [path/to/images_dir]
 #   IMAGE_LIMIT=200 ./scripts/02_upload_assets.sh   # upload only the first 200 images (smaller pods)
 # Neither the model nor the dataset is in this repository, so
@@ -21,8 +24,12 @@ echo "images.tar.gz: $(du -h "$TMP/images.tar.gz" | cut -f1) ($(ls "$TMP/images"
 
 gcloud storage cp "$MODEL" "gs://$ASSETS_BUCKET/model/model.pt"
 gcloud storage cp "$TMP/images.tar.gz" "gs://$ASSETS_BUCKET/images.tar.gz"
-# Public read: the dataset is public and the weights are not sensitive; this lets a
-# 20 MB curl init container fetch them with no credentials. (Production: Workload Identity.)
-gcloud storage buckets add-iam-policy-binding "gs://$ASSETS_BUCKET" --member=allUsers --role=roles/storage.objectViewer >/dev/null
+if [ "${PUBLIC_READ:-0}" = 1 ]; then
+  gcloud storage buckets add-iam-policy-binding "gs://$ASSETS_BUCKET" --member=allUsers --role=roles/storage.objectViewer >/dev/null
+  echo "WARNING: gs://$ASSETS_BUCKET is now readable by anyone. Revoke it when the deployment is up:"
+  echo "  gcloud storage buckets remove-iam-policy-binding gs://$ASSETS_BUCKET --member=allUsers --role=roles/storage.objectViewer"
+else
+  echo "bucket left private: deploy, then run scripts/06_workload_identity.sh so the pods can read it"
+fi
 rm -rf "$TMP"
-echo "assets at https://storage.googleapis.com/$ASSETS_BUCKET/"
+echo "assets in gs://$ASSETS_BUCKET/"

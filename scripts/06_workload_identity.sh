@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Switch the assets bucket from public-read to private, authenticated by Workload Identity.
+# Let the pods read a private assets bucket, authenticating with Workload Identity (and remove public access if it was granted).
 #
 # What it does:
 #   1. creates a Google service account with objectViewer on the assets bucket only

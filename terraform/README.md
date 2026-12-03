@@ -20,6 +20,11 @@ terraform destroy                                # when finished: a running clus
 The state is local and ignored by git. Anything you would mind losing deserves a remote backend (a Cloud Storage bucket)
 and `deletion_protection = true`.
 
+The assets bucket it creates is private and refuses public access (`public_access_prevention = "enforced"`), and the
+cluster has no Workload Identity configured, so the shipped init container, which fetches over plain HTTPS, cannot
+read it. The experiments recorded in `docs/EXPERIMENTS.md` used the existing bucket instead, which was readable by
+anyone at the time. Using this bucket means enabling Workload Identity as in `scripts/06_workload_identity.sh`.
+
 To run beside a cluster already made by the scripts, change `name` and `assets_bucket_suffix`, or the two will collide.
 To bring an existing resource under Terraform instead, import it first, for example
 `terraform import google_storage_bucket.assets <project>-smartpark-assets`.
