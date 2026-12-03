@@ -8,17 +8,31 @@ Intel Xeon 2.20 GHz, 1 vCPU and 1.5 GiB per pod); the evidence for each is in
 
 ```mermaid
 flowchart LR
-    client([Client]) -->|HTTP| lb["L4 LoadBalancer Service"]
-    lb --> a & b & c
-    subgraph pods["N pods: 1 vCPU, 1.5 GiB, requests = limits (Guaranteed QoS)"]
-        a["Pod A"]
-        b["Pod B"]
-        c["Pod C"]
+    client(["Client: web UI, Swagger, apps"])
+    lb["L4 LoadBalancer Service"]
+    bucket[("GCS bucket: weights + images")]
+    subgraph gke["GKE cluster (e2-standard-4 nodes, three pods per node)"]
+        subgraph pods["N pods: FastAPI + YOLO, 1 vCPU, 1.5 GiB, requests = limits (Guaranteed QoS)"]
+            a["Pod A"]
+            b["Pod B"]
+            c["Pod C"]
+        end
+        hs{{"Headless Service (DNS)"}}
+        hpa["HPA: CPU 60%, 1 to 8 pods"]
     end
-    a -.->|"uuid sets (headless Service DNS)"| b
-    hpa["HPA: CPU 60%, 1 to 8 pods"] -.-> pods
-    bucket[("GCS bucket: weights + images")] -.->|"init container"| pods
+    client -->|HTTP| lb
+    lb --> a & b & c
+    a <-.-> hs
+    b <-.-> hs
+    c <-.-> hs
+    hpa -.-> pods
+    bucket -.->|"once, at pod start (init container)"| pods
 ```
+
+Every pod serves the web client at `/` as well as the API, so there is no separate front end. Each pod asks the headless
+Service, whose DNS name answers with the address of every ready pod, for its peers and exchanges the sets of user ids
+with all of them, which is how the active-user count merges across pods. The bucket is read once when a pod starts and
+never during a request.
 
 One FastAPI process per pod, so a pod is the unit of scaling and 1 pod is about 1 vCPU of
 inference. A node has 3920m allocatable and kube-system takes 753m, which fits **three** pods per
