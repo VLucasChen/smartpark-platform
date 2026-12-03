@@ -2,12 +2,14 @@
 # Let the pods read a private assets bucket, authenticating with Workload Identity (and remove public access if it was granted).
 #
 # What it does:
-#   1. creates a Google service account with objectViewer on the assets bucket only
-#   2. binds it to the in-cluster ServiceAccount `smartpark` (no key files involved)
-#   3. swaps the init container to `google/cloud-sdk:slim`, which uses that identity
-#   4. removes public access from the bucket
+#   1. enables Workload Identity on the cluster and its node pool (two in-place updates, measured at 10 and 7 min)
+#   2. creates a Google service account with objectViewer on the assets bucket only
+#   3. binds it to the in-cluster ServiceAccount `smartpark` (no key files involved)
+#   4. swaps the init container to `google/cloud-sdk:slim`, which uses that identity
+#   5. removes public access from the bucket, restarts the Deployment and waits for the rollout
 #
 # Usage: PROJECT_ID=... ./scripts/06_workload_identity.sh
+#        (for a cluster made by terraform/, add CLUSTER=<its name> NODE_POOL=main)
 set -euo pipefail
 cd "$(dirname "$0")/.."; source scripts/env.sh
 GSA="smartpark-assets@${PROJECT_ID}.iam.gserviceaccount.com"
