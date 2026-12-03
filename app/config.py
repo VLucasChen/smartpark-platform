@@ -73,8 +73,8 @@ class Settings(BaseSettings):
     # How long a /readyz verdict is reused. A forward pass costs 500-900 ms and the probe
     # fires every 5 s, so probing on every check would spend 10-18% of a pod's capacity
     # proving it has capacity; at 30 s that falls to 2-3%. The refresh runs in the
-    # background and never blocks the probe, because a blocking probe exceeded the
-    # kubelet's 3 s timeout 16 times in 99 s under overload and marked a healthy-but-busy
+    # background and never blocks the probe, because a blocking probe queues behind user
+    # requests under overload, can miss the kubelet's 3 s timeout and mark a healthy-but-busy
     # pod NotReady. The cost is detection latency: a dead model is noticed after at most
     # this value + one refresh + failureThreshold x periodSeconds (3 x 5 s).
     readiness_probe_cache_seconds: float = Field(30.0, ge=0)

@@ -90,9 +90,9 @@ choices with the test or run that checks them; [DECISIONS.md](docs/DECISIONS.md)
   pods per `e2-standard-4` node. Threads beyond the quota made the kernel throttle the container: 4 threads ran at
   951 ms per image with 287 throttle events, 1 thread at 481 ms with 14.
 - **Readiness that tests the model without blocking on it.** `/readyz` reports the result of a real forward pass that
-  is refreshed in the background. Awaiting inference inside the probe timed out 16 times in 99 s under load and marked
-  a healthy, busy pod as down. That was measured with 99 car parks and 30 users, the setup whose "collapse" result was
-  later withdrawn (below); the probe figure itself was not repeated.
+  is refreshed in the background. A probe that waits for inference queues behind the user requests on a busy pod, can
+  miss the kubelet's 3 s timeout, and would mark a healthy, busy pod as down. That is a design argument, not a measured
+  rate: the one measurement of it came from the setup whose "collapse" result was withdrawn (below), so it is not quoted.
 - **Count users across replicas correctly.** Each pod logs only the requests it served, so one pod undercounts: in a
   measured run a pod saw 14 of 30 users. Adding the pods' counts is wrong too, because a user who reaches two pods is
   counted twice, so the pods exchange sets of user ids and the answer is the size of the union. A test with one user on

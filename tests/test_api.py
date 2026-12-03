@@ -227,9 +227,9 @@ def test_core_api_enforces_a_server_side_deadline(images_dir):
 def test_readyz_never_blocks_on_inference_when_a_verdict_exists(images_dir):
     """A busy pod must not be evicted from the Service for being busy.
 
-    Measured under overload (99 car parks, 30 users, one pod): a /readyz that awaited the
-    forward pass exceeded the kubelet's 3 s probe timeout 16 times in 99 s and the pod went
-    NotReady while it was healthy, only saturated. With one replica that empties the
+    Under overload a /readyz that awaited the forward pass queues behind user requests, can
+    exceed the kubelet's 3 s probe timeout, and the pod goes NotReady while it is healthy, only
+    saturated. With one replica that empties the
     Service's endpoints entirely, so congestion becomes an outage. The probe therefore
     answers from the last verdict and refreshes in the background.
     """

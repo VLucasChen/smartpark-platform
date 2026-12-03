@@ -76,9 +76,9 @@ shared lock.
 
 ## 4. The readiness probe took a busy pod out of service
 
-**Impact.** The first deep `/readyz` awaited a real forward pass. Under overload (99 car parks, 30 users, one pod) it exceeded
-the kubelet's 3 s timeout 16 times in 99 s and marked a healthy, busy pod NotReady. With one replica that empties the
-Service's endpoints, so congestion becomes an outage. During the same overload the liveness probe never failed once.
+**Impact.** The first deep `/readyz` awaited a real forward pass. Under overload the probe queues behind the user requests,
+can miss the kubelet's 3 s timeout, and marks a healthy, busy pod NotReady. With one replica that empties the
+Service's endpoints, so congestion becomes an outage.
 
 **Before that.** The first version returned 200 whenever a boolean set at startup was true, so a pod whose model had since
 died stayed in rotation. The deep probe was the fix for that, and it created this problem.
@@ -87,8 +87,8 @@ died stayed in rotation. The deep probe was the fix for that, and it created thi
 degraded if the background probe has been pending for 60 s and no image finished in that time, which a busy pod never meets
 and a wedged one always does. Liveness stays shallow on purpose, so a slow pod is not restarted.
 
-**Caveat.** The figure of 16 in 99 s was measured on the build that still had the thread defect (entry 1), and it was not repeated
-afterwards. The mechanism is sound; the number is from a degraded setup.
+**Caveat.** An early measurement of this (99 car parks, 30 users, one pod) was taken on the build that still had the
+thread defect (entry 1) and was not repeated, so no rate is quoted. The mechanism is an argument from how the probe queues.
 
 **What it taught.** Fixing one failure mode can build the next. The check that proves a pod can serve must not depend on
 the thing that is saturated when the pod is busy.

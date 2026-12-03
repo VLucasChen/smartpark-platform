@@ -6,10 +6,10 @@
             that loaded but cannot infer, because a pod that answers 200 while broken keeps
             receiving traffic from the load balancer.
 
-The deep check never runs *inside* the probe request. Measured under overload (99 car parks,
-30 users, one pod): a probe that awaited inference exceeded the kubelet's 3 s timeout 16 times
-in 99 s and the pod was marked NotReady while it was healthy, only busy — which removes the
-last endpoint from the Service and turns congestion into an outage. The verdict is therefore
+The deep check never runs *inside* the probe request. Under overload a probe that awaited
+inference queues behind the user requests, can exceed the kubelet's 3 s timeout, and the pod is
+marked NotReady while it is healthy, only busy, which removes the last endpoint from the
+Service and turns congestion into an outage. The verdict is therefore
 refreshed in the background and the probe answers from the last known result immediately.
 """
 
