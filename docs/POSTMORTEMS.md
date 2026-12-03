@@ -27,7 +27,7 @@ Each entry has the evidence it rests on in [DECISIONS.md](DECISIONS.md), [EXPERI
 
 **Impact.** Inference ran at 1019.9 ms per image instead of 471.1 ms, 2.17 times slower. It also produced a false
 result: an experiment with 99 car parks appeared to show the service collapsing (1.79 req/s against 11.81, a 55%
-failure rate), and a capacity model was built on it. On the fixed build the same experiment gave 10.24 req/s with 1% failures,
+failure rate), and a capacity model was built on it. On the fixed build the same experiment gave 10.24 req/s with 1.4% failures,
 so the "collapse" was withdrawn.
 
 **What was believed.** `torch_threads` was set to 1 in the config, the startup log said 1, and the documentation said
@@ -151,26 +151,6 @@ is restarted after 90 s instead of 45 s; readiness is unchanged and still stops 
 **What it taught.** Collect the evidence before destroying the environment. The first time I had not, and the question
 stayed open for two days; the second time the answer was in the saved events.
 
-## 9. The result validator rejected two runs for the wrong reason
-
-**Impact.** The in-cluster runs at four and eight pods were reported as failing the validator because "failures were not
-HTTP responses". Of the 1,459 such failures at four pods, 1,455 were HTTP 502 responses that the service itself sent
-when a saturated pod could not fetch a frame from its own camera endpoint. At eight pods it was 3,071 of 4,141.
-
-**Cause.** The validator and the table script counted every failure that was not a 503 as a transport failure. That was
-true of the first benchmark, where the only other failures were `HTTP 0` and connection resets, and became false once the
-service started returning its own 502s under heavier load. A second weakness hid in the same check: the newer Locust in
-the cluster does not record when an error was first seen, so the rule that transport failures must sit at the top of the
-ramp silently never ran, while the note still said they did.
-
-**Fix.** Failures are now split three ways: 503 (shed), other HTTP responses, and no response at all; only the last
-counts against the 0.5% limit. When the timing is not recorded, the validator says so instead of reporting a check it
-did not make. With the fix, both runs pass the validator. They are still not capacities, because they started above
-the service level.
-
-**What it taught.** A check is only as good as the assumption under it, and this one was written against data that had
-since changed shape. The fix was found by reading what the failures actually were, not by rerunning the check.
-
 ## 8. A paid test cluster ran 3.5 hours longer than intended
 
 **Impact.** A five-node cluster was approved for four hours (about AUD 6). It ran 6.5 hours (about AUD 9.4, estimated at the
@@ -192,6 +172,26 @@ deleted afterwards. During one run the laptop lost its network and its local tim
 cluster on time. That run still overran its estimate by about AUD 1, because the stop had been set 1.5 hours out, and
 its load-test results were lost, because they were only copied out at the end. The runs after it copied results out
 after every step and set the stop about 15 minutes after the expected end.
+
+## 9. The result validator rejected two runs for the wrong reason
+
+**Impact.** The in-cluster runs at four and eight pods were reported as failing the validator because "failures were not
+HTTP responses". Of the 1,459 such failures at four pods, 1,455 were HTTP 502 responses that the service itself sent
+when a saturated pod could not fetch a frame from its own camera endpoint. At eight pods it was 3,071 of 4,141.
+
+**Cause.** The validator and the table script counted every failure that was not a 503 as a transport failure. That was
+true of the first benchmark, where the only other failures were `HTTP 0` and connection resets, and became false once the
+service started returning its own 502s under heavier load. A second weakness hid in the same check: the newer Locust in
+the cluster does not record when an error was first seen, so the rule that transport failures must sit at the top of the
+ramp silently never ran, while the note still said they did.
+
+**Fix.** Failures are now split three ways: 503 (shed), other HTTP responses, and no response at all; only the last
+counts against the 0.5% limit. When the timing is not recorded, the validator says so instead of reporting a check it
+did not make. With the fix, both runs pass the validator. They are still not capacities, because they started above
+the service level.
+
+**What it taught.** A check is only as good as the assumption under it, and this one was written against data that had
+since changed shape. The fix was found by reading what the failures actually were, not by rerunning the check.
 
 ## 10. The Ingress had never worked, and nothing said so
 

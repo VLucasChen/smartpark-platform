@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turn Locust CSVs from scripts/05_benchmark.sh into the report's table and plots.
+"""Turn Locust CSVs from scripts/05_benchmark.sh into the results table and plots.
 
 Reads results/pods_<N>_stats_history.csv (one per replica count) and produces:
   results/results_table.md        – max sustainable users + avg latency per configuration
@@ -51,7 +51,7 @@ def _f(v):
 
 SKIPPED: list[str] = []
 WARMUP: list[str] = []
-MAX_WINDOW_SECONDS = 600            # a step is 40 s; anything near this is a seam, not a step
+MAX_WINDOW_SECONDS = 600            # a step is 40 to 120 s; anything near this is a seam, not a step
 
 
 def log_skip(path, users, reqs, span):

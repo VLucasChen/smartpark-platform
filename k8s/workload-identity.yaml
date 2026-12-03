@@ -1,7 +1,7 @@
 # ---------------------------------------------------------------------------
 # Private assets bucket via Workload Identity: how the pods read the bucket.
 #
-# The project first used a public-read bucket: the init container is a 9 MB `curlimages/curl`
+# The project first used a public-read bucket: the init container is a 10 MB `curlimages/curl`
 # with no cloud SDK, so a credential-free HTTPS GET was the simplest thing that worked, and the
 # PKLot images are public. But the weights were provided to me and are not mine to publish, so the
 # bucket was made private on 3 December 2026, and anything that reads it now authenticates.

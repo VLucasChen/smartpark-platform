@@ -84,7 +84,7 @@ still evidence; a single number the evidence cannot distinguish is not claimed a
 
 | | |
 |---|---|
-| Constraint | Budget. Without caching an average request costs 7.75 images at about 890 ms, so one pod serves 0.145 req/s and the measured load would need roughly 59 pods, about AUD 2700 per month |
+| Constraint | Budget. Without caching an average request costs 7.75 images at about 890 ms, so one pod serves 0.145 req/s and the measured load would need roughly 59 pods, which at three a node is 20 `e2-standard-4` nodes, about AUD 3,900 per month at the 0.2644 AUD an hour below |
 | Chain | Caching changes the cost model from `requests x 2n` to **`N / TTL`**, which is independent of how many users arrive. TTL is then the dial between backend cost and staleness |
 | Measured | 10 s = 47.0 % hit, 3.65 req/s; 12 s = 60.8 %, 4.51; 16 s = 68.4 %, 4.77; 20 s = 76.4 %, 6.09; 24 s = 85.6 %, 9.39; 30 s = 91.7 %, 11.13; **60 s = 93.7 %, 11.81** |
 | Why not 10 | It was the original guess and cost **3.2x throughput** and 91 % of the latency |
@@ -206,7 +206,7 @@ still evidence; a single number the evidence cannot distinguish is not claimed a
 | Constraint | The requirements fix the car-park count to a configurable 10 to 99 and require at least 2n of them to be queried |
 | Chain | `max_n` is **derived**: the effective ceiling is `min(max_n, num_carparks / 2)`. It is not an independent choice, and the earlier justification, "20 is the minimum that satisfies n=10", was circular |
 | **The defect** | With the smallest configuration allowed, 10 car parks and `max_n=10`, a request for n=10 returned 10 results after querying only 10 car parks, silently breaking the 2n rule. Clamping to both bounds fixes every supported configuration |
-| **A conclusion this project got wrong** | An experiment appeared to show that 99 car parks collapse the service: 1.79 req/s against 11.81, a 55 % failure rate, 41 % hit rate, 94 shed. A capacity model was built on it. **It was an artefact of the thread defect.** Re-running on the fixed build: **10.24 req/s, 21 failures in 1532 (1 %), 90.5 % hit rate**, capacity 2.73 images/s and a ceiling near 164 car parks. There is no collapse, and at this scale the car-park count is not a performance constraint. A performance bug produced a plausible, quantified, internally consistent conclusion that was false |
+| **A conclusion this project got wrong** | An experiment appeared to show that 99 car parks collapse the service: 1.79 req/s against 11.81, a 55 % failure rate, 41 % hit rate, 94 shed. A capacity model was built on it. **It was an artefact of the thread defect.** Re-running on the fixed build: **10.24 req/s, 21 failures in 1532 (1.4 %), 90.5 % hit rate**, capacity 2.73 images/s and a ceiling near 164 car parks. There is no collapse, and at this scale the car-park count is not a performance constraint. A performance bug produced a plausible, quantified, internally consistent conclusion that was false |
 | Why 20 | Inside the required 10 to 99, and measured not to be a performance constraint anywhere in that range. 20 keeps the cache dense, since the background refresh cost is `N / TTL` and fewer car parks means more of the traffic lands on warm entries |
 
 ### `maxReplicas: 8`, `minReplicas: 1`

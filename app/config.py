@@ -59,7 +59,7 @@ class Settings(BaseSettings):
     #      4 -> 212 rejected,  815 ms      16 ->  30 rejected, 1408 ms
     #      8 -> 226 rejected,  699 ms      32 ->   0 rejected, 1680 ms
     #                                      64 ->   0 rejected, 1444 ms
-    # The report's own service level is "failures <= 1% and average <= 4 s". At 16 the
+    # This project's service level is "failures <= 1% and average <= 4 s". At 16 the
     # failure rate is 3.0% and misses it; 32 meets both. Hence 32, not 16.
     inference_queue_limit: int = Field(32, ge=1)
     # Server-side deadline for a single core-API request. Without it a slow request

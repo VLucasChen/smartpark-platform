@@ -18,7 +18,7 @@ gcloud storage buckets create "gs://$ASSETS_BUCKET" --location="$REGION" --unifo
 
 # Zonal Standard cluster (the GKE free tier covers one zonal cluster's management fee).
 # Node autoscaling 1..MAX_NODES so 8 pods x 1 vCPU fit during the benchmark, and we
-# scale back to a single node (or delete the cluster) when idle to protect the $20 budget.
+# scale back to a single node (or delete the cluster) when idle: a running node is billed by the hour.
 gcloud container clusters describe "$CLUSTER" --zone "$ZONE" >/dev/null 2>&1 || \
 gcloud container clusters create "$CLUSTER" --zone "$ZONE" \
        --machine-type "$MACHINE_TYPE" --disk-type "$DISK_TYPE" --disk-size 50 \

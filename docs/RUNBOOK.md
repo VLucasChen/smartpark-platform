@@ -68,7 +68,7 @@ pip install -r requirements-dev.txt && pytest      # runs on the fake detector, 
 | `tests/` | pytest suite (runs with a fake detector, no weights needed) |
 | `Dockerfile`, `requirements.txt` | Multi-stage image, CPU-only torch, no weights baked in |
 | `k8s/` | ConfigMap, Deployment (init container + probes + resources), Service, HPA, PDB, Ingress, workload identity; `k8s/experiments/` for the in-cluster load generator and the inference benchmark |
-| `terraform/` | The same infrastructure as `scripts/01_setup_gcp.sh`, as code; applied and destroyed once, see its README |
+| `terraform/` | The same infrastructure as `scripts/01_setup_gcp.sh`, as code; it made and destroyed the test clusters of the later experiments, see its README |
 | `locust/locustfile.py` | Load-generation script (+ optional step-load shape for benchmarking) |
 | `scripts/` | Numbered GCP scripts (setup → upload assets → build → deploy → benchmark → workload identity → in-cluster benchmark → liveness and capacity experiment → Ingress experiment), the result validator, plotting and per-pod analysis, and the detector evaluation (`acpds_*.py`, `cnr_prepare.py`) |
 | `results/` | Raw data behind every number in the docs: the first benchmark's Locust CSVs and plots, `incluster/` for the second, `liveness/` and `ingress/` for the later experiments, and `evaluation/` for the detector evaluation |
@@ -115,16 +115,17 @@ uvicorn app.main:app --port 8000    # http://localhost:8000/docs
 pytest                              # uses the fake detector, a few seconds
 ```
 
-**What is not in this archive, and why.** Two inputs are deliberately absent: the pre-trained
-model weights and the 1010-image dataset (300 MB). Neither is in this repository, so set the two
-paths at your copies:
+**What is not in this repository, and why.** Two inputs are deliberately absent: the pre-trained
+model weights and the 1010-image dataset (300 MB). The cloud deployments measured in these docs
+served a 300-image subset of it, which keeps the download at pod start small; `IMAGE_LIMIT` in
+`scripts/02_upload_assets.sh` sets how many are uploaded. Set the two paths at your copies:
 
 ```bash
 export SMARTPARK_MODEL_PATH=/path/to/model/model.pt
 export SMARTPARK_IMAGES_DIR=/path/to/images
 ```
 
-`.env.example` already assumes this archive sits next to them, i.e. `../model/model.pt` and
+`.env.example` already assumes this repository sits next to them, i.e. `../model/model.pt` and
 `../images`. Nothing else is missing: `pytest` runs with no model at all (fake detector), and
 `scripts/02_upload_assets.sh <model> <images>` takes the two paths as arguments for the GKE
 deployment.
@@ -250,7 +251,7 @@ Interactive mode: `locust -f locust/locustfile.py --host http://<LB-IP>` then op
 * **Guaranteed QoS pods.** `requests == limits` (1 vCPU, 1.5 GiB). `torch_threads = 1` matches
   the CPU limit, which keeps throttling small rather than absent: 14 throttle events against 287 at
   4 threads. A pod is the unit of scaling.
-* **Runtime-mounted model.** A 20 MB `curl` init container pulls the weights and dataset from
+* **Runtime-mounted model.** A 10 MB `curl` init container pulls the weights and dataset from
   GCS into an `emptyDir`; the image (≈1 GB, CPU-only torch) never changes when the model does.
 * **Probes.** `startupProbe` gives the model up to 3 min to load; `readinessProbe` on `/readyz`
   keeps a pod out of the load balancer until the model is warmed up.
@@ -273,7 +274,7 @@ Interactive mode: `locust -f locust/locustfile.py --host http://<LB-IP>` then op
   **30, pods_counted 3**. The overlap case is the test with one user on both of two pods. A peer that does not answer within 1.5 s is reported in
   `pods_unreachable`, which makes the count an explicit floor rather than a silent undercount.
   The caches and dashboard remain per pod; a shared store (Redis / Memorystore) is the production
-  answer for those and is out of scope for the $20 budget.
+  answer for those and was left out to keep the running cost down.
 * **L4 connection pinning.** `type: LoadBalancer` balances per TCP *connection*, not per request,
   so keep-alive clients stay bound to one pod. Measured: one pod at 994m CPU while a second sat
   at 3m with zero requests; with `Connection: close` the same load split 16/16. This also skews

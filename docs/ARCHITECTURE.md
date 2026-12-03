@@ -113,7 +113,7 @@ four above 240 users from the laptop; with the load generated in the cluster thi
 
 | Defect | Effect |
 |---|---|
-| ultralytics resets the torch thread count during the first `predict()` | Ran at 3 threads while every config said 1: 1019.9 vs 471.1 ms/image. It also produced a false "99 car parks collapse the service" result, withdrawn after re-measuring (10.24 req/s, 1% failures) |
+| ultralytics resets the torch thread count during the first `predict()` | Ran at 3 threads while every config said 1: 1019.9 vs 471.1 ms/image. It also produced a false "99 car parks collapse the service" result, withdrawn after re-measuring (10.24 req/s, 1.4% failures) |
 | A cancelled waiter cancelled the shared in-flight future | The request that owned the inference then failed; fixed with `asyncio.shield` |
 | The admission slot was taken after the photos were fetched | With a limit of 2, 20 concurrent requests were all admitted; now 2 admitted, 18 shed. The slot is also held until the worker thread finishes, because cancelling an `await` does not stop a running thread |
 | The benchmark script averaged Locust's cumulative average | A step that averaged 87.2 ms was reported as 618.8 ms |
@@ -129,7 +129,7 @@ here with its evidence; the rest are open.
 |---|---|---|
 | Caches are per pod, so every pod runs the detector on the same car parks | About 130 to 230 images per pod per 120 s step whether it ran alone or as one of four; at 352 ms per image that is roughly 40% to 65% of a pod's CPU ([EXPERIMENTS.md](EXPERIMENTS.md), section 2). Not isolated by removing the duplication | A cache shared across pods, either a store such as Redis (a service to run and pay for) or pods asking each other over the headless Service they already use (more code, more failure modes) |
 | **Fixed:** a saturated pod was restarted | At four and eight pods under overload, pod uptimes reset. A controlled rerun kept the events: with a 3 s, three-failure liveness probe the kubelet killed two of four pods for `failed liveness probe`, and they exited cleanly ([EXPERIMENTS.md](EXPERIMENTS.md), section 4) | Done: a 10 s, six-failure probe, under which the same load restarted none, at four pods or eight. The cost is 90 s instead of 45 s to restart a pod that is truly hung |
-| Capacity per pod falls as pods are added | 200 users on one pod, 125 per pod on eight ([EXPERIMENTS.md](EXPERIMENTS.md), section 1), consistent with the duplicated detector work above | The shared cache above |
+| Capacity per pod trends down as pods are added | 200 users on one pod, 150 each on two, 175 on four and 125 on eight ([EXPERIMENTS.md](EXPERIMENTS.md), section 1), consistent with the duplicated detector work above | The shared cache above |
 | The layer-4 load balancer balances connections, not requests | Per-pod request counts differed by a factor of two at four pods (9515 against 4670 requests in one step) | The layer-7 Ingress in `k8s/`, now working: it spread three pods' requests within 12% of each other, against up to 78% here, but cost about a fifth of the throughput because the per-user cache is per pod ([EXPERIMENTS.md](EXPERIMENTS.md), section 5). Worth it once caches are shared |
 | One cluster in one zone | By construction | A regional cluster, at a higher price |
 | The cameras are simulated and local to each pod | A pod fetches its own frames over HTTP, so under overload it cannot answer its own camera within 5 s and returns 502s: 381 of them in one four-pod overload run. The network path to a real camera, and its failure modes, are not exercised | Real camera endpoints, or serving the simulated frames from outside the pod |
@@ -137,7 +137,7 @@ here with its evidence; the rest are open.
 ## Next
 
 A cache shared across replicas, because about half of each pod's CPU goes on detector work its neighbours
-repeat and capacity per pod falls as pods are added ([EXPERIMENTS.md](EXPERIMENTS.md)); it has not been tried.
+repeat and capacity per pod trends down as pods are added ([EXPERIMENTS.md](EXPERIMENTS.md)); it has not been tried.
 A detector that transfers: on two datasets of car parks it has not seen, the model found 1 to 2% of labelled spaces
 ([EVALUATION.md](EVALUATION.md)), so a new site needs labelled images and retraining. With shared caches,
 a second look at the layer-7 Ingress, which balances evenly but is slower than layer 4 while caches are per pod.

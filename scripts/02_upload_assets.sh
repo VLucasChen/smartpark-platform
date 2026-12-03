@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Upload the model weights and the image dataset to the assets bucket. The bucket stays private; the pods
 # read it with Workload Identity (scripts/06_workload_identity.sh). PUBLIC_READ=1 makes it world-readable,
-# which lets the 9 MB curl init container fetch the files with no credentials: only ever for files you are
+# which lets the 10 MB curl init container fetch the files with no credentials: only ever for files you are
 # allowed to publish, and revoke it afterwards.
 # Usage: ./scripts/02_upload_assets.sh [path/to/model.pt] [path/to/images_dir]
 #   IMAGE_LIMIT=200 ./scripts/02_upload_assets.sh   # upload only the first 200 images (smaller pods)
