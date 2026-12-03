@@ -1,8 +1,9 @@
 # Decisions: the chain behind every value
 
-Every value in this document was validated. Each entry answers the same four questions: what
+Each decision has an evidence trail. The evidence may be a measurement, a derivation, or an explicit
+unresolved assumption; the document states which. Each entry answers the same four questions: what
 constrains the value, how the value follows from that constraint, what was measured, and why the
-neighbouring value was rejected. Values that were not validated are not listed here.
+neighbouring value was rejected.
 
 Everything marked "measured" was run in the pod on the real node (`e2-standard-4`, Intel Xeon
 2.20 GHz, 1 vCPU and 1.5 GiB cgroup), not on a laptop. Earlier figures taken on Apple silicon
@@ -264,7 +265,12 @@ message.
 
 ---
 
-## 7. Benchmark methodology
+## 7. First laptop-generated benchmark (superseded by EXPERIMENTS.md)
+
+> **Superseded.** This section describes the first benchmark, with the load generated from a laptop. Its capacity
+> figures are early results, not the current ones. With the load generated inside the cluster, one pod was reliable at
+> about 200 users, and a later run that started from a lower load measured 200, 300, 700 and 1,000 users for 1, 2, 4 and
+> 8 pods ([EXPERIMENTS.md](EXPERIMENTS.md)).
 
 ### The statistics were wrong, and the fix
 
@@ -325,7 +331,7 @@ with the load it occurred at, in its own column. The 503 and transport counts ar
 whole run, not for that step, and "worst sampled p95" is the largest per-row 95th percentile
 inside the step, not the percentile of its raw samples.
 
-### What the final run measured
+### What the first laptop-generated run measured
 
 One pod passes at 330 users (456 ms, 141.04 req/s goodput, 55 shed) and breaks at 360: 3850 ms
 and 1.4 % failures. That is the only row in the table that is a capacity. Two, four and eight

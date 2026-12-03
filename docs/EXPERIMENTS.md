@@ -1,6 +1,6 @@
 # Experiments after the first benchmark
 
-The first benchmark ([DECISIONS.md](DECISIONS.md#what-the-final-run-measured)) left three questions open, and testing them raised
+The first benchmark ([DECISIONS.md](DECISIONS.md#what-the-first-laptop-generated-run-measured)) left three questions open, and testing them raised
 two more. This page records how each was tested and what came out, including where the answer is "not
 established". The criteria were written before the runs. Raw data is in [`results/incluster/`](../results/incluster/),
 [`results/liveness/`](../results/liveness/) and [`results/ingress/`](../results/ingress/).

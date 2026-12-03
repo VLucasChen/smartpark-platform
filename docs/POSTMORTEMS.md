@@ -12,7 +12,7 @@ Each entry has the evidence it rests on in [DECISIONS.md](DECISIONS.md), [EXPERI
 | 1 | A setting everyone read as correct was silently undone at run time | Fixed |
 | 2 | The admission limit did not limit anything | Fixed |
 | 3 | One slow request could fail everyone waiting behind it | Fixed |
-| 4 | The readiness probe took a busy pod out of service | Fixed, not re-measured |
+| 4 | The readiness probe took a busy pod out of service | Fixed |
 | 5 | Benchmark numbers that looked fine were wrong | Fixed, and checked by a validator |
 | 6 | A 20-image request killed the container | Fixed |
 | 7 | Pods restarted under overload | Cause confirmed, fixed and re-measured |
