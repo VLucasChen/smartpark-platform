@@ -73,8 +73,8 @@ still evidence; a single number the evidence cannot distinguish is not claimed a
 |---|---|
 | Constraint | Images are returned base64 encoded inside JSON and the load balancer bills 0.008 AUD per GB |
 | Measured (PSNR against the quality-95 render) | 60 = 31.95 dB, 70 = 33.34, 75 = 34.47, **80 = 35.48**, 85 = 37.64, 90 = 38.57. Payload at 80 is 282 KB base64 against 528 KB at 95 |
-| Why 80 | The cheapest setting above 35 dB PSNR, the conventional near-transparent threshold, at 53 % of the payload of quality 95 |
-| Bounded, not unique | 80 and 85 are both defensible: 85 is where marginal efficiency peaks at 0.059 dB per KB against 0.013 for 85 to 90. 80 is taken because bandwidth is billed and 35 dB is already transparent |
+| Why 80 | The cheapest setting above 35 dB PSNR, the engineering threshold this project chose (PSNR has no single visual threshold that holds for every image), at 53 % of the payload of quality 95 |
+| Bounded, not unique | 80 and 85 are both defensible: 85 is where marginal efficiency peaks at 0.059 dB per KB against 0.013 for 85 to 90. 80 is taken because bandwidth is billed and it already clears the 35 dB threshold chosen above |
 
 ---
 

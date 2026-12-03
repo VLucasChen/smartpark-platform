@@ -8,7 +8,7 @@ model without rebuilding the image, and tear-down. For the design see
 `make demo` from the repository root.
 
 A FastAPI web service that finds the car parks with the most free spaces by running a
-pre-trained YOLO model on live camera images, packaged in Docker and deployed on
+pre-trained YOLO model on images from simulated cameras (a dataset, not a live camera integration), packaged in Docker and deployed on
 Google Kubernetes Engine with CPU-based autoscaling.
 
 ```
@@ -202,7 +202,10 @@ kubectl delete svc smartpark-api                 # releases the load balancer / 
 gcloud container clusters delete smartpark --zone australia-southeast1-a --quiet
 ```
 
-## Benchmark
+## Benchmark (the first one, generated from a laptop)
+
+This is the early benchmark. The in-cluster runs and the 1, 2, 4 and 8 pod capacities are in
+[EXPERIMENTS.md](EXPERIMENTS.md); their scripts are `scripts/07_incluster.sh`, `08_liveness.sh` and `09_ingress.sh`.
 
 ```bash
 pip install locust

@@ -21,13 +21,14 @@ was found in testing. Commands that need a cluster assume the deployment in [RUN
 | `404` | Unknown car park. A client mistake. | The `carpark_id` in the error body |
 | `422` | Request failed validation. | The `errors` list in the body |
 | `500` | An unhandled exception. | Search the logs for the error's `request_id` |
-| `502`, `HTTP 0`, `Connection refused` | **Not sent by the service.** The pod or the path to it is gone. | `kubectl get pods` (restarts), `kubectl describe pod` |
+| `502` with a SmartPark error body and a `request_id` | The service answered: the simulated camera or its frame failed, which happens when a pod is overloaded. | The `request_id` in the logs; `requests_shed` and CPU throttling |
+| `HTTP 0`, `Connection refused`, or a `502` with no SmartPark error body and no matching log line | **Not sent by the service.** The pod or the path to it is gone. | `kubectl get pods` (restarts), `kubectl describe pod` |
 | `/readyz` 503 `starting` | Warm-up not finished. Normal for a new pod. | Wait; check the init container if it never ends |
 | `/readyz` 503 `degraded` | Inference failed, or has made no progress for 60 s. | Postmortem 4; the `readiness probe has not completed` log line |
 
-The split between codes the service chooses (`503`, `504`) and codes it cannot send (`502`, connection refused) is the
-single most useful distinction. The first means "working as designed, overloaded". The second means something is broken
-or restarting. In the in-cluster runs, only the second kind led to the open question in postmortem 7.
+The split between responses the service chooses (`503`, `504`, and a `502` with its error body) and failures it cannot
+send (connection refused, `HTTP 0`, a proxy's own `502`) is the single most useful distinction. The first means
+"working as designed, overloaded". The second means something is broken or restarting. In the in-cluster runs, only the second kind led to the open question in postmortem 7.
 
 ## 2. Follow one request
 

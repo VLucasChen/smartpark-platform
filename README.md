@@ -126,8 +126,9 @@ The service is load-tested with Locust, and the harness is as much of the work a
 
 What it found, with the evidence and the criteria in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md):
 
-- **Moving the load generator into the cluster corrected my first benchmark:** one pod held the service level at 86 req/s, not the
-  141 measured from a laptop. Full comparison in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).
+- **The first benchmark did not carry over to the cluster.** In the cluster, one pod met the service level at 200 users with
+  85.7 req/s goodput. The laptop test had peaked at 141 req/s, but the code, client and step length differed, so the two
+  figures are not a direct before-and-after ([docs/EXPERIMENTS.md](docs/EXPERIMENTS.md)).
 - **Capacity in the cluster: 200, 300, 700 and 1,000 users for 1, 2, 4 and 8 pods,** so a pod carries 125 to 200
   users. It grows with pods, but less than in proportion, and it depends on how fast load arrives: four pods failed at
   600 users when the load jumped by 200 at a time, and carried 700 when it rose by 100.
@@ -205,7 +206,7 @@ answers 404; `/readyz` works.
   other car parks (ACPDS and CNR-EXT, about 21,000 spaces) it found 1 to 2% of the spaces and would have reported
   0.2 to 1.0 free spaces per image where there were 16 to 20 ([EVALUATION.md](docs/EVALUATION.md)). Its counts are only meaningful
   on its training cameras, and a new site needs its own labelled images and retraining.
-- **Capacity per pod falls as pods are added.** Caches and the request log are per pod, so every pod runs the
+- **Capacity per pod trends down as pods are added, though not at every step.** Caches and the request log are per pod, so every pod runs the
   detector on the same car parks. A shared store such as Redis would remove the duplicated work; it was left out to
   stay within the budget, and it has not been tested.
 - **The cameras are simulated inside each pod.** Under overload a pod cannot answer its own camera in time and
