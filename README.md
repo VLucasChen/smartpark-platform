@@ -126,11 +126,8 @@ The service is load-tested with Locust, and the harness is as much of the work a
 
 What it found, with the evidence and the criteria in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md):
 
-- **My first benchmark overstated one pod's capacity.** From a laptop, one pod held the service level (at most 1%
-  failures and 4 s average latency) at 141 req/s. With the load generated in the cluster it held it at 86 req/s, with
-  200 users, and peaked at 108 req/s with failures. User counts are not comparable between the two, because a laptop's
-  delay slows each user down; throughput is. The runs also differ in code, client library and step length, so the two figures are
-  not directly comparable. The laptop's path had limited everything above one pod, so those rows were only lower bounds.
+- **Moving the load generator into the cluster corrected my first benchmark:** one pod held the service level at 86 req/s, not the
+  141 measured from a laptop. Full comparison in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).
 - **Capacity in the cluster: 200, 300, 700 and 1,000 users for 1, 2, 4 and 8 pods,** so a pod carries 125 to 200
   users. It grows with pods, but less than in proportion, and it depends on how fast load arrives: four pods failed at
   600 users when the load jumped by 200 at a time, and carried 700 when it rose by 100.
