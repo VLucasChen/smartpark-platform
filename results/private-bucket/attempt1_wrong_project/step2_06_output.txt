@@ -1,0 +1,20 @@
+==> enabling Workload Identity on the cluster (in-place update, ~5 min)
+WARNING: Problem loading details of cluster to update:
+
+ResponseError: code=403, message=Kubernetes Engine API has not been used in project <another-project> before or it is disabled. Enable it by visiting https://console.developers.google.com/apis/api/container.googleapis.com/overview?project=<another-project> then retry. If you enabled this API recently, wait a few minutes for the action to propagate to our systems and retry. This command is authenticated as <user-email> which is the active account specified by the [core/account] property.
+
+You can still attempt updates to the cluster.
+
+ERROR: (gcloud.container.clusters.update) PERMISSION_DENIED: Kubernetes Engine API has not been used in project <another-project> before or it is disabled. Enable it by visiting https://console.developers.google.com/apis/api/container.googleapis.com/overview?project=<another-project> then retry. If you enabled this API recently, wait a few minutes for the action to propagate to our systems and retry. This command is authenticated as <user-email> which is the active account specified by the [core/account] property.
+Kubernetes Engine API has not been used in project <another-project> before or it is disabled. Enable it by visiting https://console.developers.google.com/apis/api/container.googleapis.com/overview?project=<another-project> then retry. If you enabled this API recently, wait a few minutes for the action to propagate to our systems and retry.
+Google developers console API activation
+https://console.developers.google.com/apis/api/container.googleapis.com/overview?project=<another-project>
+- '@type': type.googleapis.com/google.rpc.ErrorInfo
+  domain: googleapis.com
+  metadata:
+    activationUrl: https://console.developers.google.com/apis/api/container.googleapis.com/overview?project=<another-project>
+    consumer: projects/<another-project>
+    containerInfo: <another-project>
+    service: container.googleapis.com
+    serviceTitle: Kubernetes Engine API
+  reason: SERVICE_DISABLED

@@ -11,25 +11,37 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."; source scripts/env.sh
 GSA="smartpark-assets@${PROJECT_ID}.iam.gserviceaccount.com"
+NODE_POOL="${NODE_POOL:-default-pool}"      # the pool made by 01_setup_gcp.sh; terraform/ calls it "main"
 
-echo "==> enabling Workload Identity on the cluster (in-place update, ~5 min)"
+echo "==> enabling Workload Identity on the cluster (in-place update: measured 10 min, then the node pool update below took about 7 more)"
 gcloud container clusters update "$CLUSTER" --zone "$ZONE" \
   --workload-pool="${PROJECT_ID}.svc.id.goog" --quiet
-gcloud container node-pools update default-pool --cluster "$CLUSTER" --zone "$ZONE" \
+gcloud container node-pools update "$NODE_POOL" --cluster "$CLUSTER" --zone "$ZONE" \
   --workload-metadata=GKE_METADATA --quiet
 
 echo "==> creating the Google service account"
 gcloud iam service-accounts describe "$GSA" >/dev/null 2>&1 || \
 gcloud iam service-accounts create smartpark-assets --display-name "SmartPark asset reader"
 
+# A service account that has just been created can take a while to be visible to IAM: a binding made at once
+# failed once with "does not exist" (docs/POSTMORTEMS.md, entry 11). Retry for up to two minutes.
+retry() {
+  local i
+  for i in $(seq 1 12); do
+    "$@" >/dev/null 2>&1 && return 0
+    echo "   not visible to IAM yet; retrying in 10 s ($i/12)"; sleep 10
+  done
+  "$@"    # the last try shows its error
+}
+
 echo "==> granting read-only access to the assets bucket ONLY (least privilege)"
-gcloud storage buckets add-iam-policy-binding "gs://$ASSETS_BUCKET" \
-  --member="serviceAccount:$GSA" --role=roles/storage.objectViewer >/dev/null
+retry gcloud storage buckets add-iam-policy-binding "gs://$ASSETS_BUCKET" \
+  --member="serviceAccount:$GSA" --role=roles/storage.objectViewer
 
 echo "==> letting the Kubernetes SA impersonate it"
-gcloud iam service-accounts add-iam-policy-binding "$GSA" \
+retry gcloud iam service-accounts add-iam-policy-binding "$GSA" \
   --role roles/iam.workloadIdentityUser \
-  --member "serviceAccount:${PROJECT_ID}.svc.id.goog[default/smartpark]" >/dev/null
+  --member "serviceAccount:${PROJECT_ID}.svc.id.goog[default/smartpark]"
 
 sed -e "s|\${PROJECT_ID}|$PROJECT_ID|g" k8s/workload-identity.yaml | kubectl apply -f -
 
@@ -59,4 +71,5 @@ gcloud storage buckets remove-iam-policy-binding "gs://$ASSETS_BUCKET" \
 kubectl rollout restart deploy/smartpark-api
 kubectl rollout status deploy/smartpark-api --timeout=600s
 echo "done — the bucket is now private and pods authenticate with no key file."
-echo "verify: curl -s -o /dev/null -w '%{http_code}\n' https://storage.googleapis.com/$ASSETS_BUCKET/$MODEL_OBJECT   # expect 403"
+# MODEL_OBJECT lives in the ConfigMap, not in this shell, and set -u made the last line fail once after a good run.
+echo "verify: curl -s -o /dev/null -w '%{http_code}\n' https://storage.googleapis.com/$ASSETS_BUCKET/${MODEL_OBJECT:-model/model.pt}   # expect 403"

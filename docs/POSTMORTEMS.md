@@ -19,6 +19,7 @@ Each entry has the evidence it rests on in [DECISIONS.md](DECISIONS.md), [EXPERI
 | 8 | A paid test cluster ran 3.5 hours longer than intended | Fixed, process changed; a later overrun was capped by the fix |
 | 9 | The result validator rejected two runs for the wrong reason | Fixed |
 | 10 | The Ingress had never worked, and nothing said so | Fixed and load-tested |
+| 11 | The private-bucket script looked for the cluster in another project | Fixed and tested |
 
 ---
 
@@ -215,3 +216,32 @@ but cost throughput, so it is not the default.
 **What it taught.** "No events" is a finding, not an absence of one: the first question is whether anything acted
 on the object at all. And a fix that is written down but never re-run, like the removed port, is still an open
 question.
+
+## 11. The private-bucket script looked for the cluster in another project
+
+**Impact.** After the assets bucket was made private, `scripts/06_workload_identity.sh` is the only way for the pods
+to read it. Its first test run failed at its first step: `Kubernetes Engine API has not been used in project`,
+naming a different project on the same Google account.
+
+**Cause.** `scripts/env.sh` reads `PROJECT_ID`, but the `gcloud` commands in the scripts did not pass it, so every
+one ran against whatever project `gcloud` defaulted to on the machine. `01_setup_gcp.sh` hid the problem by setting the default as its first step, and `07_incluster.sh`
+passed `--project` itself; `06` did neither.
+
+**Fix.** `env.sh` now exports `CLOUDSDK_CORE_PROJECT=$PROJECT_ID`, so every script that sources it uses that
+project whatever the default is, without changing the default. Later runs found three smaller faults, all
+fixed:
+
+- The node pool's name was fixed to `default-pool`, while `terraform/` calls it `main`. It is now `NODE_POOL`.
+- The script's last line read a variable that only exists in the ConfigMap, so under `set -u` it failed after the
+  work had succeeded. The second run reached a Ready pod reading the private bucket, but exited 1.
+- The third run failed when it granted the bucket role to the service account it had created moments before: IAM
+  is eventually consistent, and the new account was not yet visible to it. Both bindings now retry for up to two
+  minutes.
+
+The fourth run exited 0, and its pod read the private bucket and answered queries
+([RUNBOOK.md](RUNBOOK.md#the-assets-bucket-is-private)).
+
+**What it taught.** A script that works on its author's machine has been tested against that machine's defaults,
+not against its own inputs. Running it from a fresh cluster, rather than the one it grew up with, is what found all
+four faults. It also showed that a test run must collect its evidence whatever the script's exit code: the second
+run had done its work before failing, and only what was captured before the cluster was deleted could show it.

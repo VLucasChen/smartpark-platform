@@ -1,0 +1,3 @@
+readyz: {"status":"ready","detector":"yolo"}
+find-carparks: {"uuid":"private-bucket-check","status":"success","msg":"success","speed_inference":"2276.4 ms","requested_n":3,"returned_n":3,"queried_carparks":6,"cached":false,"results":[{"carpark_id":"CBD_017","name":"Flinders Lane Street East","available_spaces":100,"occupied_spaces":0,"confidence_score":0.925
+detector: yolo images 300 carparks 20

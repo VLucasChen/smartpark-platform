@@ -1,0 +1,15 @@
+NAME                             READY   STATUS       RESTARTS      AGE     IP          NODE                                  NOMINATED NODE   READINESS GATES
+smartpark-api-68bdd4cb45-kv64l   0/1     Init:Error   4 (70s ago)   2m35s   10.0.0.13   gke-smartpark-tf-main-2c1d1b74-82xm   <none>           <none>
+
+init container image and state:
+smartpark-api-68bdd4cb45-kv64l curlimages/curl:8.11.1 {"terminated":{"containerID":"containerd://b98d9bde7aa1675daf866445c01e86ba263c98405726341154dae72923115414","exitCode":22,"finishedAt":"2026-12-03T08:07:44Z","reason":"Error","startedAt":"2026-12-03T08:07:44Z"}}
+
+init container log:
+fetching https://storage.googleapis.com/<project>-smartpark-assets/model/model.pt
+curl: (22) The requested URL returned error: 403
+
+QoS class:
+Guaranteed
+
+service account:
+default

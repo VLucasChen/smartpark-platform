@@ -1,0 +1,2 @@
+anonymous model/model.pt = 403
+anonymous images.tar.gz = 403

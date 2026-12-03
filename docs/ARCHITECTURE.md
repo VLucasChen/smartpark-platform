@@ -1,8 +1,10 @@
 # Architecture
 
-One page. Every number below was measured on the real deployment (GKE, `e2-standard-4` nodes,
+One page. The numbers below were measured on the real deployment (GKE, `e2-standard-4` nodes,
 Intel Xeon 2.20 GHz, 1 vCPU and 1.5 GiB per pod); the evidence for each is in
-[DECISIONS.md](DECISIONS.md) and `results/`.
+[DECISIONS.md](DECISIONS.md) and `results/`. A few are calculated from the configuration rather than measured,
+and are marked as derived: the 0.33 and 0.67 images a second (car parks / TTL) and the three pods per node
+(3167m of CPU left after kube-system, divided by 1000m a pod).
 
 ## The system
 
@@ -75,7 +77,7 @@ operations data. The API reference is at `/reference`.
 
 | Decision | Why | Evidence |
 |---|---|---|
-| Cache detections for 60 s | Aims to bound the cost by *car parks / TTL* (0.33 images a second for 20 car parks, or at most 0.67 when each car park's annotated frame is detected as well, since the two caches expire separately) instead of *requests x 2n* | 10 s: 47% hit, 3.65 req/s. 60 s: 93.7%, 11.81 req/s (3.2x) |
+| Cache detections for 60 s | Aims to bound the cost by *car parks / TTL* (derived, not measured: 0.33 images a second for 20 car parks, or at most 0.67 when each car park's annotated frame is detected as well, since the two caches expire separately) instead of *requests x 2n* | 10 s: 47% hit, 3.65 req/s. 60 s: 93.7%, 11.81 req/s (3.2x) |
 | 1 vCPU, requests = limits, 1 torch thread | The scheduler packs by requests; threads beyond the quota make the kernel throttle the container | 4 threads: 951 ms/img and 287 throttle events. 1 thread: 481 ms and 14 |
 | Chunk inference at 6 images | One 20-image pass needed about 2 GiB and was OOM-killed (exit 137) | Chunk 6: 851 MiB. Chunk 20: 1220 MiB, slower |
 | Shed above 32 in flight (503) | An unbounded queue turns overload into everyone timing out | Limit 16: 3.0% failures. Limit 32: 0% |

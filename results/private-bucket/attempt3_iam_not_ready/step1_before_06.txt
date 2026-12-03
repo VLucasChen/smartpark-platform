@@ -1,0 +1,7 @@
+NAME                             READY   STATUS       RESTARTS      AGE     IP           NODE                                  NOMINATED NODE   READINESS GATES
+smartpark-api-68bdd4cb45-rm2fd   0/1     Init:Error   4 (61s ago)   2m31s   10.56.0.13   gke-smartpark-tf-main-9edf72d8-wrh9   <none>           <none>
+
+smartpark-api-68bdd4cb45-rm2fd init={"terminated":{"containerID":"containerd://34a5fcf15cdbb1a895667c8d7ac37b77d835e9c870e66d70abd82e20b808743f","exitCode":22,"finishedAt":"2026-12-03T09:11:58Z","reason":"Error","startedAt":"2026-12-03T09:11:57Z"}}
+
+fetching https://storage.googleapis.com/<project>-smartpark-assets/model/model.pt
+curl: (22) The requested URL returned error: 403

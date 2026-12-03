@@ -1,0 +1,3 @@
+NAME                             READY   STATUS        RESTARTS      AGE     IP           NODE                                  NOMINATED NODE   READINESS GATES
+smartpark-api-6c5c69cf69-gqqll   1/1     Running       0             2m28s   10.60.1.16   gke-smartpark-tf-main-6b29bc83-9y1z   <none>           <none>
+smartpark-api-8575946c48-bs6hj   0/1     Terminating   4 (60s ago)   2m29s   10.60.1.15   gke-smartpark-tf-main-6b29bc83-9y1z   <none>           <none>

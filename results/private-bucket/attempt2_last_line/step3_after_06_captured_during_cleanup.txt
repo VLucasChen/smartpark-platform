@@ -1,0 +1,10 @@
+pod: smartpark-api-6c5c69cf69-gqqll
+init image: google/cloud-sdk:slim
+service account: smartpark
+QoS: Guaranteed
+init log:
+error: error from server (NotFound): pods "smartpark-api-6c5c69cf69-gqqll" not found in namespace "default"
+Error from server (NotFound): pods "smartpark-api-6c5c69cf69-gqqll" not found
+readyz: 
+Error from server (NotFound): pods "smartpark-api-6c5c69cf69-gqqll" not found
+stats: 

@@ -1,5 +1,8 @@
 # Shared settings for the GCP scripts. Edit PROJECT_ID, keep the rest unless you have a reason.
 export PROJECT_ID="${PROJECT_ID:-$(gcloud config get-value project 2>/dev/null)}"
+# Make every gcloud command in the scripts that source this file use PROJECT_ID, not whatever project gcloud
+# happens to default to: 06_workload_identity.sh once looked for the cluster in another project of the same account.
+if [ -n "$PROJECT_ID" ]; then export CLOUDSDK_CORE_PROJECT="$PROJECT_ID"; fi
 export REGION="${REGION:-australia-southeast1}"
 export ZONE="${ZONE:-australia-southeast1-a}"
 export CLUSTER="${CLUSTER:-smartpark}"

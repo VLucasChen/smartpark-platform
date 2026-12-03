@@ -1,0 +1,15 @@
+NAME                             READY   STATUS                  RESTARTS       AGE     IP          NODE                                  NOMINATED NODE   READINESS GATES
+smartpark-api-68bdd4cb45-nhhbj   0/1     Init:CrashLoopBackOff   6 (113s ago)   8m20s   10.56.1.5   gke-smartpark-tf-main-9edf72d8-gm3c   <none>           <none>
+
+init container image and state:
+smartpark-api-68bdd4cb45-nhhbj curlimages/curl:8.11.1 {"waiting":{"message":"back-off 5m0s restarting failed container=fetch-assets pod=smartpark-api-68bdd4cb45-nhhbj_default(a8bbba26-8e2e-4bd2-86d6-6e3202139eb8)","reason":"CrashLoopBackOff"}}
+
+init container log:
+fetching https://storage.googleapis.com/<project>-smartpark-assets/model/model.pt
+curl: (22) The requested URL returned error: 403
+
+QoS class:
+Guaranteed
+
+service account:
+default

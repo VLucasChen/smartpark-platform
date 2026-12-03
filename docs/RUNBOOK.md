@@ -131,7 +131,7 @@ deployment.
 
 Without the weights: `SMARTPARK_DETECTOR_BACKEND=fake uvicorn app.main:app`.
 
-## Deploy to GKE (about 20 minutes, no local Docker needed)
+## Deploy to GKE (about 40 minutes, no local Docker needed)
 
 ```bash
 gcloud auth login
@@ -139,7 +139,8 @@ export PROJECT_ID=<your-gcp-project>
 ./scripts/01_setup_gcp.sh        # APIs, Artifact Registry, GCS bucket, zonal GKE cluster (e2-standard-4, autoscaling 1–3 nodes)
 ./scripts/02_upload_assets.sh    # model.pt + images.tar.gz → the (private) bucket
 ./scripts/03_build_image.sh      # Cloud Build → Artifact Registry (≈8 min)
-./scripts/04_deploy.sh           # ConfigMap + Deployment + Service + PDB, prints the LB IP
+./scripts/04_deploy.sh           # ConfigMap + Deployment + Service + PDB; times out here, see below
+./scripts/06_workload_identity.sh  # lets the pods read the private bucket (≈17 min), then waits for them
 WITH_HPA=1 ./scripts/04_deploy.sh  # add the HorizontalPodAutoscaler (CPU 60 %, 1–8 pods)
 ```
 
@@ -150,11 +151,23 @@ bucket private. (An earlier deployment made it world-readable, because the shipp
 with no credentials; it was made private on 3 December 2026.) The shipped init container therefore cannot fetch
 from it as it is. Two ways to deploy:
 
-- **Workload Identity (the private way).** After `04_deploy.sh`, run `PROJECT_ID=... ./scripts/06_workload_identity.sh`.
-  It gives the pods a read-only Google service account for this bucket, swaps the init container for one that
-  uses it, and restarts the Deployment. The script is in the repository but has not been run since the bucket
-  was made private, and Terraform does not enable Workload Identity on the cluster it creates, so treat the path
-  as untested on a current GKE version.
+- **Workload Identity (the private way).** After `04_deploy.sh`, run `PROJECT_ID=... ./scripts/06_workload_identity.sh`
+  (for a cluster made by `terraform/`, add `CLUSTER=<its name> NODE_POOL=main`). It enables Workload Identity on
+  the cluster, gives the pods a read-only Google service account for this bucket, swaps the init container for one
+  that uses it, and restarts the Deployment. Until it has run, the pods stop at their init container with a 403,
+  so `04_deploy.sh` reports that the rollout timed out; that is expected, and `06` waits for the rollout itself.
+
+  Tested end to end on 3 December 2026 on a one-node cluster made by `terraform/` (GKE 1.36), against this
+  bucket. Before `06`, the pod stopped at `Init:Error` with curl's `403`. `06` then exited 0. After it, the
+  `google/cloud-sdk:slim` init container exited 0 and logged `model: 42M, images: 300`; the pod ran under the
+  `smartpark` service account, kept Guaranteed QoS, and answered `/readyz` with `ready` (detector `yolo`), a real
+  `find-carparks` query, and stats showing 300 images and 20 car parks. Anonymous requests got 403 before and after.
+  `06` took about 18 minutes, nearly all of it the two in-place updates: in an earlier run, enabling Workload
+  Identity took 10 minutes and the node pool update about 7. Three earlier runs found three bugs, all fixed: the
+  scripts used gcloud's default project instead of `PROJECT_ID`, the script's last line failed under `set -u` after
+  a good run, and the first IAM binding on the new service account failed because IAM could not see the account yet
+  ([POSTMORTEMS.md](POSTMORTEMS.md), entry 11). The output of the passing run and of each failed one is in
+  [`results/private-bucket/`](../results/private-bucket/).
 - **Temporarily public.** `PUBLIC_READ=1 ./scripts/02_upload_assets.sh`, then revoke it as soon as the pods are
   up. Only for files you are allowed to publish.
 
