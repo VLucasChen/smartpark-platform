@@ -70,7 +70,7 @@ pip install -r requirements-dev.txt && pytest      # runs on the fake detector, 
 | `k8s/` | ConfigMap, Deployment (init container + probes + resources), Service, HPA, PDB, Ingress, workload identity; `k8s/experiments/` for the in-cluster load generator and the inference benchmark |
 | `terraform/` | The same infrastructure as `scripts/01_setup_gcp.sh`, as code; it made and destroyed the test clusters of the later experiments, see its README |
 | `locust/locustfile.py` | Load-generation script (+ optional step-load shape for benchmarking) |
-| `scripts/` | Numbered GCP scripts (setup → upload assets → build → deploy → benchmark → workload identity → in-cluster benchmark → liveness and capacity experiment → Ingress experiment), the result validator, plotting and per-pod analysis, and the detector evaluation (`acpds_*.py`, `cnr_prepare.py`) |
+| `scripts/` | Numbered GCP scripts (setup → upload assets → build → deploy → benchmark → workload identity → in-cluster benchmark → liveness and capacity experiment → Ingress experiment), the result validator, plotting and per-pod analysis, the CI smoke test of the production image (`ci_smoke.sh`), and the detector evaluation (`acpds_*.py`, `cnr_prepare.py`) |
 | `results/` | Raw data behind every number in the docs: the first benchmark's Locust CSVs and plots, `incluster/` for the second, `liveness/` and `ingress/` for the later experiments, `evaluation/` for the detector evaluation, `memory/` for the inference memory reproduction and `private-bucket/` for the Workload Identity test |
 
 ## API

@@ -199,7 +199,7 @@ answers 404; `/readyz` works.
 | Container | Multi-stage Docker image, non-root, no weights baked in |
 | Platform | Google Kubernetes Engine, HPA, PodDisruptionBudget, Cloud Storage, Artifact Registry, Cloud Build |
 | Load testing | Locust step-load shape, a result validator, matplotlib plots |
-| Quality | pytest (including Kubernetes manifest invariants, a client/API contract, the API reference and the error shapes), ruff, GitHub Actions |
+| Quality | pytest (including Kubernetes manifest invariants, a client/API contract, the API reference and the error shapes), ruff, and GitHub Actions, which also starts the production image under the pod's limits and serves real YOLO inference with a public model |
 
 ## Status and limitations
 

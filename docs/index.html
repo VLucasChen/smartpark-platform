@@ -160,7 +160,7 @@
         <div class="card">
           <h3>Verified</h3>
           <ul>
-            <li>Tests in CI, including Kubernetes manifest invariants, a contract between the web client and the API, checks on the API reference and on the error shapes</li>
+            <li>Tests in CI, including Kubernetes manifest invariants, a contract between the web client and the API, checks on the API reference and on the error shapes, and a smoke test that starts the production image under the pod's limits and runs YOLO inference with a public model</li>
             <li>Graceful drain: an in-flight request survived a restart three times out of three</li>
             <li>Active users merged across pods as sets of ids: one pod saw 14 of 30 users, the merge reported 30, and a test with a user on two pods gets 2 where adding would say 3</li>
             <li>A result validator that rejects merged runs, gaps and overlaps, and flags points where the load generator may have been the limit</li>

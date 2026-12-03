@@ -46,7 +46,10 @@ jobs:
       - run: python scripts/validate_results.py
 
   image:
-    # Builds the production image to prove the Dockerfile still works; nothing is pushed.
+    # Builds the production image, then starts it and serves real YOLO inference, so a dependency update that
+    # breaks torch, ultralytics or the image code fails here. Nothing is pushed. The project's weights are not
+    # public, so the smoke test uses the public yolov8n model and synthetic pictures: it checks that the
+    # service runs, not that its counts are right.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -55,9 +58,12 @@ jobs:
         with:
           context: .
           push: false
+          load: true
           tags: smartpark-api:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - name: Smoke test (public yolov8n, the pod's CPU and memory limits)
+        run: scripts/ci_smoke.sh smartpark-api:ci
 
   terraform:
     # Formatting and validation only. Nothing here can plan or apply: CI has no cloud credentials.
