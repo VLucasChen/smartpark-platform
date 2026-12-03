@@ -139,7 +139,8 @@ class YoloDetector(BaseDetector):
         """Run inference, splitting into chunks that fit the container's memory limit.
 
         Peak RSS grows roughly linearly with batch size (~51 MiB per 1280x720 image on
-        top of a ~996 MiB baseline). At imgsz 640 one forward pass over 2n=20 images
+        top of a ~996 MiB baseline; the input size of that measurement was not recorded,
+        and 996 + 20 x 51 matches the ~2 GiB OOM at imgsz 640). At imgsz 640 one forward pass over 2n=20 images
         exceeds a 1.5 GiB limit and the kernel OOM-kills the pod (results/memory/), and at
         448 it comes close, so the work is chunked.
         Chunking costs a little throughput versus one large pass, and buys bounded memory.

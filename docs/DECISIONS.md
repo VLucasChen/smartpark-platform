@@ -134,7 +134,7 @@ still evidence; a single number the evidence cannot distinguish is not claimed a
 | Why requests equal limits | Not for the QoS label. If requests were lower the scheduler would believe six pods fit where four vCPUs exist. The consequence of CPU starvation is measured: exceeding the quota cost up to 98 % in the thread experiment. Guaranteed QoS is a side effect |
 | What Guaranteed does **not** buy | Three claims that our own data contradicts. "The kernel never throttles the pod": at 1 thread we measured 14 throttle events and 28 ms, so the honest claim is 28 ms against 38 402 ms at 4 threads. "Never throttled below its request": that comes from `cpu.weight`, which is proportional to requests for every QoS class. "Headroom so a spike causes throttling, not an OOMKilled": memory is not throttleable and we did get exit 137 |
 | **The defect** | The pod was **Burstable**, not Guaranteed. The API container matched but the init container was `100m/64Mi` against limits of `500m/128Mi`, and Kubernetes requires every container to match. Found with `kubectl describe pod` |
-| Memory is a plateau | Any limit from about 1.0 GiB (measured peak of a full `n=10` request in chunks of 6: 851 MiB) to 3.9 GiB gives the same 3 pods per node, because CPU binds first. 1.5 GiB sits inside that range |
+| Memory is a plateau | Any limit from about 1.0 GiB (measured peak of a full `n=10` request in chunks of 6 at imgsz 448: 851 MiB) to 3.9 GiB gives the same 3 pods per node, because CPU binds first. 1.5 GiB sits inside that range |
 | Fragility worth naming | Only 167m of the node is left over. The 753m belongs to components outside our control, so one more DaemonSet would stop the third pod scheduling |
 
 ### `machine-type: e2-standard-4`, `disk-type: pd-standard`

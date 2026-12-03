@@ -275,7 +275,8 @@ async def test_stats_expose_cache_and_shedding_counters(svc):
 async def test_large_request_is_chunked_not_one_giant_batch():
     """A request at the maximum n must never hand the model 2n images in one pass.
 
-    Measured on the deployed pod (e2-standard-4, 1.5 GiB limit): peak RSS is ~996 MiB after
+    Measured on the deployed pod (e2-standard-4, 1.5 GiB limit; input size not recorded, and the
+    figures match the OOM at imgsz 640 in results/memory/): peak RSS is ~996 MiB after
     model load and grows ~51 MiB per 1280x720 image, so at imgsz 640 a single 20-image
     forward pass exceeds the limit and the kernel OOM-kills the container (observed: exit
     code 137; reproduced in results/memory/).
