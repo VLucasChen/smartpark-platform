@@ -91,7 +91,7 @@ choices with the test or run that checks them; [DECISIONS.md](docs/DECISIONS.md)
 
 - **Cache detections for 60 s, with single-flight.** Raising the detection TTL from 10 s to 60 s took the hit rate from
   47% to 94% and throughput 3.2x. The design target is that the detector's work depends on *car parks / TTL*
-  rather than on traffic: 0.33 images a second for 20 car parks at 60 s, or 0.67 with the annotated frames.
+  rather than on traffic: 0.33 images a second for 20 car parks at 60 s, or at most 0.67 if each car park's annotated frame is detected as well.
 - **Shed load instead of queueing.** A limit of 16 in flight failed 3.0% of requests under load and 32 failed none. The
   slot is held until the worker thread really finishes, because cancelling an `await` does not stop a running thread.
 - **Bound memory by chunking.** A 20-image pass was OOM-killed at 1.5 GiB; chunks of 6 peak at 851 MiB.
