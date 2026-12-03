@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
   <title id="t">SmartPark architecture</title>
-  <desc id="d">Clients reach an L4 load balancer on Google Kubernetes Engine. Each pod runs FastAPI with four caches, admission control and a YOLO worker thread. An autoscaler scales pods on CPU, a headless service lets pods merge active-user sets, and an init container pulls the model and images from Cloud Storage.</desc>
+  <desc id="d">Clients reach an L4 load balancer on Google Kubernetes Engine. Each pod runs FastAPI with four caches of its own, admission control and a YOLO worker thread, and fetches frames from its own simulated cameras. An autoscaler scales pods on CPU, a headless service lets pods merge active-user sets, and an init container pulls the model and images from Cloud Storage.</desc>
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0 0 L10 5 L0 10 z" fill="#57606a"/>
@@ -57,14 +57,14 @@
 
   <rect class="hot" x="482" y="116" width="380" height="46" rx="8"/>
   <text class="t" x="672" y="137" text-anchor="middle">FastAPI on an asyncio event loop</text>
-  <text class="s" x="672" y="154" text-anchor="middle">photos fetched concurrently · one error shape</text>
+  <text class="s" x="672" y="154" text-anchor="middle">photos from the pod&#8217;s own simulated cameras · 60 s deadline</text>
 
   <rect class="box" x="482" y="178" width="89" height="62" rx="8"/>
   <text class="t" x="526" y="203" text-anchor="middle">Responses</text>
   <text class="s" x="526" y="223" text-anchor="middle">5 s per user</text>
   <rect class="box" x="579" y="178" width="89" height="62" rx="8"/>
   <text class="t" x="623" y="203" text-anchor="middle">Counts</text>
-  <text class="s" x="623" y="223" text-anchor="middle">60 s, shared</text>
+  <text class="s" x="623" y="223" text-anchor="middle">60 s · deduped</text>
   <rect class="box" x="676" y="178" width="89" height="62" rx="8"/>
   <text class="t" x="720" y="203" text-anchor="middle">Frames</text>
   <text class="s" x="720" y="223" text-anchor="middle">60 s · raw</text>
@@ -78,12 +78,12 @@
 
   <rect class="hot" x="482" y="318" width="380" height="58" rx="8"/>
   <text class="t" x="672" y="342" text-anchor="middle">YOLO on one worker thread</text>
-  <text class="s" x="672" y="362" text-anchor="middle">batches of ≤ 6 · torch pinned to 1 thread · 60 s deadline</text>
+  <text class="s" x="672" y="362" text-anchor="middle">batches of ≤ 6 · torch pinned to 1 thread</text>
 
   <rect class="box" x="482" y="392" width="380" height="40" rx="8" stroke-dasharray="5 4"/>
-  <text class="s" x="672" y="417" text-anchor="middle"><tspan class="t" style="font-size:13.5px">Init container</tspan>  copies model + images into an emptyDir</text>
+  <text class="s" x="672" y="417" text-anchor="middle"><tspan class="t" style="font-size:13.5px">Init container</tspan>  copies model + images into two emptyDirs</text>
 
-  <text class="s" x="672" y="462" text-anchor="middle">probes: /healthz shallow · /readyz runs a real forward pass</text>
+  <text class="s" x="672" y="462" text-anchor="middle">probes: /healthz shallow · /readyz: latest real forward pass</text>
 
   <path class="blue" d="M408 258 H458" marker-end="url(#ab)"/>
   <path class="edge" d="M408 458 H440 V412 H478" marker-end="url(#a)"/>
