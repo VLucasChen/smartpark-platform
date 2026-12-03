@@ -205,11 +205,11 @@ answers 404; `/readyz` works.
 
 ## Status and limitations
 
-- **The model does not work on a car park it has not seen.** The YOLO weights and the camera images were provided to
+- **The model failed on both unseen car-park datasets it was tested on.** The YOLO weights and the camera images were provided to
   me, are not in this repository, and the work here is everything around the model. On two labelled datasets from
-  other car parks (ACPDS and CNR-EXT, about 21,000 spaces) it found 1 to 2% of the spaces and would have reported
-  0.2 to 1.0 free spaces per image where there were 16 to 20 ([EVALUATION.md](docs/EVALUATION.md)). Its counts are only meaningful
-  on its training cameras, and a new site needs its own labelled images and retraining.
+  other car parks (ACPDS and CNR-EXT, 20,836 spaces) only 1 to 2% of the spaces were matched to a predicted box, and the service would have reported
+  0.2 to 1.0 free spaces per image where there were 16 to 20 ([EVALUATION.md](docs/EVALUATION.md)). Its counts should be relied on
+  only for its training cameras, and a new site should be expected to need its own labelled images and retraining.
 - **Capacity per pod trends down as pods are added, though not at every step.** Caches and the request log are per pod, so every pod runs the
   detector on the same car parks. A shared store such as Redis would remove the duplicated work; it was left out to
   stay within the budget, and it has not been tested.

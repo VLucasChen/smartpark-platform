@@ -1,9 +1,10 @@
 # Detection accuracy on car parks the model has never seen
 
-**Result: the model does not transfer.** On two labelled datasets from other car parks, one shot from a pole with a
-wide-angle lens and one from building-mounted cameras much like its training data, it found 1 to 2% of the parking
-spaces. The free-space counts the service would report there are close to zero whatever the true number. The
-service's numbers are only meaningful on the cameras the model was trained on.
+**Result: the model did not transfer to either dataset tested.** On two labelled datasets from other car parks, one shot from a pole with a
+wide-angle lens and one from building-mounted cameras much like its training data, only 1 to 2% of the parking
+spaces were matched to a predicted box. The free-space counts the service would report there are close to zero whatever the true number. Two
+datasets cannot cover every car park, but on this evidence the service's numbers should be relied on only for the
+cameras the model was trained on.
 
 ## Why this test
 
@@ -83,11 +84,11 @@ median width of the boxes the model draws on PKLot frames at the same setting.
 ## What it means
 
 - **The failure is in finding spaces, not in telling full from empty.** Where the model did draw a box, it was right
-  91 to 99% of the time. It misses almost every space on cameras it has not seen.
+  91 to 99% of the time. On both datasets it missed almost every space.
 - **It is not only the viewpoint.** CNR-EXT is shot from buildings at an oblique angle, much like PKLot, and the
   model fails there as well.
-- **For the service:** it is a working system around a model that only works on its training cameras. Deploying it
-  to a new car park needs labelled images from that car park and retraining, not configuration.
+- **For the service:** it is a working system around a model that should be relied on only for its training cameras. Deploying
+  it to a new car park should be expected to need labelled images from that car park and retraining, not configuration.
 - **For the earlier tuning:** choosing the input size and threshold by agreement between resolutions was correct for
   what it measured, and could not have caught this. A model that sees nothing gives the same answer at every
   resolution.
