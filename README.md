@@ -160,8 +160,8 @@ detections; the request path, caching, admission control, error handling and ope
 page says so in a banner. `make test` runs the test suite and `make load`
 runs a 60 s Locust test against the demo.
 
-To run the real model you need the weights and camera images, which are not in this repository: install
-`requirements.txt` and the CPU build of PyTorch, then set `SMARTPARK_MODEL_PATH`, `SMARTPARK_IMAGES_DIR` and
+To run the real model locally, you need the YOLO weights and image dataset used by the simulated cameras; neither is
+included in this repository. Install `requirements.txt` and the CPU build of PyTorch, then set `SMARTPARK_MODEL_PATH`, `SMARTPARK_IMAGES_DIR` and
 `SMARTPARK_CAMERA_MODE=local` (steps in [docs/RUNBOOK.md](docs/RUNBOOK.md#run-locally)). Deploying to GKE takes about 20
 minutes with the numbered scripts, also in the runbook.
 
