@@ -32,6 +32,15 @@ the cameras, counts free and occupied bays with a YOLO detector, and returns the
 hard part is not the model but the service around it: inference takes roughly 350 to 480 ms per image on one CPU, so
 answering hundreds of users at once depends on caching, load shedding, autoscaling and honest measurement.
 
+*Began as an individual university assignment (2026) to design a few API features, with the model and camera images provided. I then extended it on my own with the load-testing harness, the experiments and the web client.*
+
+## Highlights
+
+- Detection cache hit rate from 47% to 94% and throughput up 3.2x, by raising the TTL to 60 s with single-flight.
+- Inference from 1019.9 to 471.1 ms per image, after finding that ultralytics silently reset the torch thread count.
+- Load-tested from inside the cluster: 200 to 1,000 users for 1 to 8 pods, with a validator that rejects unsound result sets.
+- Pod restarts under overload traced to the liveness probe and fixed by changing only the probe, confirmed by a controlled rerun.
+
 <p align="center">
   <img src="docs/images/detection.jpg" width="85%" alt="A car park seen from above, each bay boxed and labelled empty or occupied with a confidence score">
   <br><sub>One camera frame through <code>GET /api/annotate-carpark</code>: 47 free and 53 occupied bays, from the real model at its default input size of 640 px (the deployed service uses 448, which counts 48 free on this frame).</sub>
@@ -91,8 +100,8 @@ choices with the test or run that checks them; [DECISIONS.md](docs/DECISIONS.md)
   951 ms per image with 287 throttle events, 1 thread at 481 ms with 14.
 - **Readiness that tests the model without blocking on it.** `/readyz` reports the result of a real forward pass that
   is refreshed in the background. A probe that waits for inference queues behind the user requests on a busy pod, can
-  miss the kubelet's 3 s timeout, and would mark a healthy, busy pod as down. That is a design argument, not a measured
-  rate: the one measurement of it came from the setup whose "collapse" result was withdrawn (below), so it is not quoted.
+  miss the kubelet's 3 s timeout, and would mark a healthy, busy pod as down
+  ([POSTMORTEMS.md](docs/POSTMORTEMS.md), entry 4).
 - **Count users across replicas correctly.** Each pod logs only the requests it served, so one pod undercounts: in a
   measured run a pod saw 14 of 30 users. Adding the pods' counts is wrong too, because a user who reaches two pods is
   counted twice, so the pods exchange sets of user ids and the answer is the size of the union. A test with one user on
@@ -135,14 +144,10 @@ What it found, with the evidence and the criteria in [docs/EXPERIMENTS.md](docs/
   across three pods within 12% of each other, against up to 78% behind the layer-4 Service, but delivered about a
   fifth less throughput, because each user's requests now land on pods whose per-user cache has not seen them.
   The deployment stays on layer 4 until the caches are shared.
-- **My validator once rejected two runs for the wrong reason.** It counted every failure that was not a 503 as "no
-  HTTP response", but most were 502s the service itself sent. It now splits failures three ways
-  ([POSTMORTEMS.md](docs/POSTMORTEMS.md), entry 9).
-- **Each pod ran the detector on about as many images whether it was alone or one of four,** which at the measured
-  352 ms per image is roughly 40% to 65% of its CPU. That fits per-pod caches repeating each other's work, but I did not
-  isolate it. Requests were also spread unevenly across pods.
-- **ONNX Runtime and OpenVINO were not faster than PyTorch** on the serving hardware, and the static exports changed
-  the answer on one frame in seven.
+
+The mistakes I made and corrected along the way, including a validator that rejected two runs for the wrong reason, are
+in [docs/POSTMORTEMS.md](docs/POSTMORTEMS.md). [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) also covers the duplicated detector work
+across pods and why ONNX Runtime and OpenVINO were not faster than PyTorch. Raw results are in `results/`.
 
 ## Run it in two minutes
 
