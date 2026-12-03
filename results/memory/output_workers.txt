@@ -1,0 +1,27 @@
+== inference_workers=1
+  python started                     current    11 MiB ( 0.7%)  peak    12 MiB ( 0.8%)
+  torch and ultralytics imported     current   181 MiB (11.8%)  peak   182 MiB (11.8%)
+  model 1 loaded and warmed up       current   585 MiB (38.1%)  peak   604 MiB (39.3%)
+  1 request(s) of 20 frames done     current   662 MiB (43.1%)  peak   889 MiB (57.9%)
+   exit 0
+== inference_workers=2, run 1
+  python started                     current     8 MiB ( 0.5%)  peak     9 MiB ( 0.6%)
+  torch and ultralytics imported     current   175 MiB (11.4%)  peak   175 MiB (11.4%)
+  model 1 loaded and warmed up       current   567 MiB (36.9%)  peak   591 MiB (38.5%)
+  model 2 loaded and warmed up       current   825 MiB (53.7%)  peak   849 MiB (55.3%)
+  2 request(s) of 20 frames done     current  1017 MiB (66.2%)  peak  1323 MiB (86.1%)
+   exit 0
+== inference_workers=2, run 2
+  python started                     current    11 MiB ( 0.7%)  peak    12 MiB ( 0.8%)
+  torch and ultralytics imported     current   189 MiB (12.3%)  peak   189 MiB (12.3%)
+  model 1 loaded and warmed up       current   580 MiB (37.7%)  peak   604 MiB (39.3%)
+  model 2 loaded and warmed up       current   832 MiB (54.2%)  peak   849 MiB (55.3%)
+  2 request(s) of 20 frames done     current  1021 MiB (66.5%)  peak  1323 MiB (86.1%)
+   exit 0
+== inference_workers=2, run 3
+  python started                     current     8 MiB ( 0.5%)  peak     9 MiB ( 0.6%)
+  torch and ultralytics imported     current   170 MiB (11.0%)  peak   170 MiB (11.1%)
+  model 1 loaded and warmed up       current   571 MiB (37.2%)  peak   593 MiB (38.6%)
+  model 2 loaded and warmed up       current   831 MiB (54.1%)  peak   846 MiB (55.0%)
+  2 request(s) of 20 frames done     current   973 MiB (63.3%)  peak  1350 MiB (87.9%)
+   exit 0

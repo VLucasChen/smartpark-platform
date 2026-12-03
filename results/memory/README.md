@@ -23,6 +23,21 @@ real model and the first 20 camera frames (1280 x 720), one container per case w
 imgsz 640, the library default, and not at 448, where the service now runs. At 448 one 20-image pass is
 still too close to the limit to be safe, so chunking stays.
 
+**One model instance or two** (`probe_workers.py`, `output_workers.txt`), for `inference_workers` in
+DECISIONS.md. Same image and limits, run as `python probe_workers.py 1` and `2` in the same `docker run` as
+`run.sh`; readings of the container's current and peak memory:
+
+| Stage | Memory |
+|---|---|
+| torch and ultralytics imported | 170 to 189 MiB |
+| One instance loaded and warmed up | 567 to 585 MiB (37 to 38%) |
+| Two instances loaded and warmed up | 825 to 832 MiB (54%) |
+| One `n=10` request on one instance, chunks of 6, imgsz 448 | peak 889 MiB (58%) |
+| Two such requests at once, one per instance | peak 1323 to 1350 MiB (86 to 88%), not killed, three runs |
+
+Two instances fit in memory. An earlier entry in DECISIONS.md said they did not (floor 1118 MiB, one instance
+1416 MiB); it did not reproduce and has been withdrawn.
+
 **Limits.** This ran on an Apple-silicon Mac (`linux/arm64`), not on the `e2-standard-4` nodes (`amd64`). The
 absolute numbers differ from the pod's: chunk 6 at 448 peaked at 954 MiB here against 851 MiB measured on the
 pod. The pattern between the cases is what this establishes, not the megabytes.

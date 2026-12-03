@@ -42,9 +42,10 @@ still evidence; a single number the evidence cannot distinguish is not claimed a
 
 | | |
 |---|---|
-| Constraint | 1.5 GiB memory limit; each worker holds its own model instance |
-| Measured | Interpreter and torch floor 1118 MiB (73 %). One instance 1416 MiB (92 %). Two instances OOM before the pass completed |
-| Verdict | Not a tuned value. It is the only value that fits. Scaling happens by adding pods |
+| Constraint | One vCPU per pod, and a 1.5 GiB memory limit; each worker holds its own model instance |
+| Measured, in Docker with the pod's limits ([results/memory/](../results/memory/)) | torch and ultralytics imported: 170 to 189 MiB. One instance loaded and warmed up: 567 to 585 MiB (38 %). A second instance adds about 250 MiB: 825 to 832 MiB (54 %). Two `n=10` requests at once, one per instance, in chunks of 6 at imgsz 448: peak 1323 to 1350 MiB (86 to 88 %), not killed, in three runs |
+| Withdrawn | An earlier entry here said the floor was 1118 MiB, one instance 1416 MiB and two instances were OOM-killed. Its conditions were not recorded and it did not reproduce, so it is not used. The reproduction ran on arm64, not on the nodes, so its megabytes are indicative |
+| Verdict | Memory does not force one worker: two fit, with about 12 % to spare. The CPU does: a pod has one vCPU and runs torch on one thread, so a second worker would share the same core rather than add capacity (derived, not measured). Scaling happens by adding pods |
 
 ### `max_batch_size: 6`
 
