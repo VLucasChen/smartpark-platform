@@ -69,9 +69,8 @@ answering hundreds of users at once depends on caching, load shedding, autoscali
 
 The client is three static files with no build step. A schematic map shows every car park as a block, coloured by how
 full it is, and the ranked list sits beside it. Choosing a car park on the map or in the list shows the camera frame
-behind its count. The list sorts by most spaces, highest share free or name, and a slider keeps only car parks with at least N free;
-the map dims the ones it hides. A shared link such as `/?n=5&min=30&sort=share` restores the view. The map is a
-schematic, laid out in order and labelled as such, because the platform has no coordinates for its car parks.
+behind its count. The list sorts by most spaces, highest share free or name, and a slider keeps only car parks with at least N free.
+The map is schematic because the car parks have no geographic coordinates.
 
 The API has a reference page at `/reference` with request and response examples, and Swagger UI at `/docs` for trying
 calls.
