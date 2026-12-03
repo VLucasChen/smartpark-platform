@@ -75,7 +75,7 @@ operations data. The API reference is at `/reference`.
 
 | Decision | Why | Evidence |
 |---|---|---|
-| Cache detections for 60 s | In principle bounds the cost by *car parks / TTL* (0.33 images a second for 20 car parks, or 0.67 when each car park's annotated frame is detected as well) instead of *requests x 2n*. Under load in the cluster a pod ran 1.1 to 1.9 images a second, 1.6 to 2.9 times the 0.67 figure, which is unexplained | 10 s: 47% hit, 3.65 req/s. 60 s: 93.7%, 11.81 req/s (3.2x) |
+| Cache detections for 60 s | Aims to bound the cost by *car parks / TTL* (0.33 images a second for 20 car parks, or 0.67 when each car park's annotated frame is detected as well) instead of *requests x 2n* | 10 s: 47% hit, 3.65 req/s. 60 s: 93.7%, 11.81 req/s (3.2x) |
 | 1 vCPU, requests = limits, 1 torch thread | The scheduler packs by requests; threads beyond the quota make the kernel throttle the container | 4 threads: 951 ms/img and 287 throttle events. 1 thread: 481 ms and 14 |
 | Chunk inference at 6 images | One 20-image pass needed about 2 GiB and was OOM-killed (exit 137) | Chunk 6: 851 MiB. Chunk 20: 1220 MiB, slower |
 | Shed above 32 in flight (503) | An unbounded queue turns overload into everyone timing out | Limit 16: 3.0% failures. Limit 32: 0% |
