@@ -51,9 +51,10 @@ still evidence; a single number the evidence cannot distinguish is not claimed a
 | | |
 |---|---|
 | Constraint | 1.5 GiB limit; an `n=10` request produces 2n = 20 images |
-| Chain | One forward pass over 20 images needed about 2 GiB and the container was **OOMKilled, exit 137**. Chunking makes memory a function of the chunk, not of `n` |
+| Chain | At imgsz 640, the library default, one forward pass over 20 images needed about 2 GiB and the container was **OOMKilled, exit 137**. Chunking makes memory a function of the chunk, not of `n` |
 | Measured, in the running pod at imgsz 448, cold cache, n=10 | chunk 4 = 7.92 s and 821 MiB (53 %); **chunk 6 = 7.94 s and 851 MiB (55 %)**; chunk 10 = 8.03 s and 1013 MiB (66 %); chunk 20 = 8.18 s and 1220 MiB (79 %) |
-| Where the cliff is | Walking the batch up in one process: 11 images survive at **98.6 %** of the limit, 12 kills the container |
+| Where the cliff is | Walking the batch up in one process at imgsz 640: 11 images survive at **98.6 %** of the limit, 12 kills the container |
+| Which input size | The records did not say at which size the OOM and the cliff were measured, while a 20-image pass at 448 measured 1220 MiB. A reproduction in Docker with the same limit ([results/memory/](../results/memory/)) settles it: at 640 a 20-image pass was killed and the batch walk died at 14 after 12 survived at 93 %; at 448 the pass survived at the limit. It ran on arm64, not on the nodes, so it confirms the pattern, not the megabytes. At 448 one 20-image pass is still too close to the limit, so chunking stays |
 | Why not larger | Larger chunks are slightly **slower** and use far more memory, so there is nothing to buy above 6. Batching is worth having but not dramatic: 6 images in one call measured 5341 ms against about 7152 ms one at a time, 25 % |
 | Would change if | The model, the image size or the memory limit changes. Any of those moves the baseline and the chunk size must be re-derived |
 
@@ -132,7 +133,7 @@ still evidence; a single number the evidence cannot distinguish is not claimed a
 | Why requests equal limits | Not for the QoS label. If requests were lower the scheduler would believe six pods fit where four vCPUs exist. The consequence of CPU starvation is measured: exceeding the quota cost up to 98 % in the thread experiment. Guaranteed QoS is a side effect |
 | What Guaranteed does **not** buy | Three claims that our own data contradicts. "The kernel never throttles the pod": at 1 thread we measured 14 throttle events and 28 ms, so the honest claim is 28 ms against 38 402 ms at 4 threads. "Never throttled below its request": that comes from `cpu.weight`, which is proportional to requests for every QoS class. "Headroom so a spike causes throttling, not an OOMKilled": memory is not throttleable and we did get exit 137 |
 | **The defect** | The pod was **Burstable**, not Guaranteed. The API container matched but the init container was `100m/64Mi` against limits of `500m/128Mi`, and Kubernetes requires every container to match. Found with `kubectl describe pod` |
-| Memory is a plateau | Any limit from about 1.0 GiB (measured worst-case peak 811 MiB) to 3.9 GiB gives the same 3 pods per node, because CPU binds first. 1.5 GiB sits inside that range |
+| Memory is a plateau | Any limit from about 1.0 GiB (measured peak of a full `n=10` request in chunks of 6: 851 MiB) to 3.9 GiB gives the same 3 pods per node, because CPU binds first. 1.5 GiB sits inside that range |
 | Fragility worth naming | Only 167m of the node is left over. The 753m belongs to components outside our control, so one more DaemonSet would stop the third pod scheduling |
 
 ### `machine-type: e2-standard-4`, `disk-type: pd-standard`

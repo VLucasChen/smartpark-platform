@@ -276,8 +276,9 @@ async def test_large_request_is_chunked_not_one_giant_batch():
     """A request at the maximum n must never hand the model 2n images in one pass.
 
     Measured on the deployed pod (e2-standard-4, 1.5 GiB limit): peak RSS is ~996 MiB after
-    model load and grows ~51 MiB per 1280x720 image, so a single 20-image forward pass
-    exceeds the limit and the kernel OOM-kills the container (observed: exit code 137).
+    model load and grows ~51 MiB per 1280x720 image, so at imgsz 640 a single 20-image
+    forward pass exceeds the limit and the kernel OOM-kills the container (observed: exit
+    code 137; reproduced in results/memory/).
     YoloDetector therefore splits the work into `max_batch_size` chunks.
 
     This test drives the real chunking loop with a recording stand-in for the model, so it

@@ -116,11 +116,12 @@ that can fail.
 
 ## 6. A 20-image request killed the container
 
-**Impact.** One forward pass over the 20 images of an `n=10` request needed about 2 GiB, and the container was OOMKilled
-(exit 137) at its 1.5 GiB limit.
+**Impact.** At imgsz 640, the library default, one forward pass over the 20 images of an `n=10` request needed about
+2 GiB, and the container was OOMKilled (exit 137) at its 1.5 GiB limit. The records did not name the input size; a
+reproduction in Docker ([results/memory/](../results/memory/)) shows the kill at 640 and not at 448.
 
 **Fix.** Inference is chunked, so memory depends on the chunk and not on `n`. At imgsz 448, chunk 6 peaks at 851 MiB, chunk
-20 at 1220 MiB and is slower. Walking the batch up in one process, 11 images survive at 98.6% of the limit and 12 kill the container.
+20 at 1220 MiB and is slower. Walking the batch up in one process at 640, 11 images survive at 98.6% of the limit and 12 kill the container.
 
 **Why it survived this long.** The load model stopped at `n=5`, so no test ever generated a 20-image request. The load
 model now includes the maximum. A load model that cannot reach the boundary cannot validate behaviour at the boundary.

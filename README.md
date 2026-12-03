@@ -94,7 +94,8 @@ choices with the test or run that checks them; [DECISIONS.md](docs/DECISIONS.md)
   rather than on traffic: 0.33 images a second for 20 car parks at 60 s, or at most 0.67 if each car park's annotated frame is detected as well.
 - **Shed load instead of queueing.** A limit of 16 in flight failed 3.0% of requests under load and 32 failed none. The
   slot is held until the worker thread really finishes, because cancelling an `await` does not stop a running thread.
-- **Bound memory by chunking.** A 20-image pass was OOM-killed at 1.5 GiB; chunks of 6 peak at 851 MiB.
+- **Bound memory by chunking.** A 20-image pass at the default input size of 640 was OOM-killed at 1.5 GiB, which a
+  reproduction in Docker confirms; chunks of 6 at the deployed size of 448 peak at 851 MiB.
 - **One vCPU, requests equal limits, one torch thread.** The scheduler packs pods by requests, so this fits exactly three
   pods per `e2-standard-4` node. Threads beyond the quota made the kernel throttle the container: 4 threads ran at
   951 ms per image with 287 throttle events, 1 thread at 481 ms with 14.

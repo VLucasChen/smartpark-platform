@@ -71,7 +71,7 @@ pip install -r requirements-dev.txt && pytest      # runs on the fake detector, 
 | `terraform/` | The same infrastructure as `scripts/01_setup_gcp.sh`, as code; it made and destroyed the test clusters of the later experiments, see its README |
 | `locust/locustfile.py` | Load-generation script (+ optional step-load shape for benchmarking) |
 | `scripts/` | Numbered GCP scripts (setup → upload assets → build → deploy → benchmark → workload identity → in-cluster benchmark → liveness and capacity experiment → Ingress experiment), the result validator, plotting and per-pod analysis, and the detector evaluation (`acpds_*.py`, `cnr_prepare.py`) |
-| `results/` | Raw data behind every number in the docs: the first benchmark's Locust CSVs and plots, `incluster/` for the second, `liveness/` and `ingress/` for the later experiments, and `evaluation/` for the detector evaluation |
+| `results/` | Raw data behind every number in the docs: the first benchmark's Locust CSVs and plots, `incluster/` for the second, `liveness/` and `ingress/` for the later experiments, `evaluation/` for the detector evaluation, `memory/` for the inference memory reproduction and `private-bucket/` for the Workload Identity test |
 
 ## API
 
@@ -236,8 +236,8 @@ Interactive mode: `locust -f locust/locustfile.py --host http://<LB-IP>` then op
 * **Batching.** The `2n` images of one request go to YOLO in chunks of
   `SMARTPARK_MAX_BATCH_SIZE` (6) – one pre/post-processing pass per chunk, measured 25 % faster
   than the same images one at a time (5341 ms vs 7152 ms for 6). The chunking is not optional:
-  one forward pass over all 20 images of an `n=10` request exceeded the 1.5 GiB limit and the
-  kernel OOM-killed the pod.
+  at imgsz 640, one forward pass over all 20 images of an `n=10` request exceeded the 1.5 GiB
+  limit and the kernel OOM-killed the pod, and at 448 it comes close to the limit.
 * **Four caches.** Per-car-park detection count (60 s TTL), per-(uuid, n) response (5 s), the
   camera frame behind each count (60 s), and the annotated image (60 s). Plus *single-flight*:
   concurrent misses for the same car park share one inference. The frame cache keeps the picture

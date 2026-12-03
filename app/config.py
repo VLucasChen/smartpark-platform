@@ -31,8 +31,8 @@ class Settings(BaseSettings):
     # Library default; the deployed value is set in k8s/configmap.yaml (448, measured).
     # Must be a multiple of the model's max stride (32) or ultralytics rounds it up.
     imgsz: int = 640
-    # Maximum images sent to the model in a single forward pass. An unchunked n=10
-    # request (2n = 20 images) once exceeded the 1.5 GiB limit and the kernel killed the
+    # Maximum images sent to the model in a single forward pass. At imgsz 640 an unchunked
+    # n=10 request (2n = 20 images) once exceeded the 1.5 GiB limit and the kernel killed the
     # container (exit 137), so the work is split and memory is bounded by the chunk
     # rather than by n. Measured in the running pod at imgsz 448, cold cache, n=10:
     #     chunk  4 -> 7.92 s, peak  821 MiB (53%)

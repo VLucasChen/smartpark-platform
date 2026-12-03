@@ -79,7 +79,7 @@ operations data. The API reference is at `/reference`.
 |---|---|---|
 | Cache detections for 60 s | Aims to bound the cost by *car parks / TTL* (derived, not measured: 0.33 images a second for 20 car parks, or at most 0.67 when each car park's annotated frame is detected as well, since the two caches expire separately) instead of *requests x 2n* | 10 s: 47% hit, 3.65 req/s. 60 s: 93.7%, 11.81 req/s (3.2x) |
 | 1 vCPU, requests = limits, 1 torch thread | The scheduler packs by requests; threads beyond the quota make the kernel throttle the container | 4 threads: 951 ms/img and 287 throttle events. 1 thread: 481 ms and 14 |
-| Chunk inference at 6 images | One 20-image pass needed about 2 GiB and was OOM-killed (exit 137) | Chunk 6: 851 MiB. Chunk 20: 1220 MiB, slower |
+| Chunk inference at 6 images | At imgsz 640, one 20-image pass needed about 2 GiB and was OOM-killed (exit 137); at 448 it is still near the limit | Chunk 6: 851 MiB. Chunk 20: 1220 MiB, slower |
 | Shed above 32 in flight (503) | An unbounded queue turns overload into everyone timing out | Limit 16: 3.0% failures. Limit 32: 0% |
 | `imgsz` 448, confidence 0.40 | Cheapest input size that did not move the count; threshold chosen without labels, by agreement across resolutions | 448: 350 ms and 0.11% drift. 0.40: 0.04% disagreement |
 | Deep `/readyz`, refreshed in the background | A shallow probe keeps a dead model in rotation; awaiting inference in the probe evicts a busy pod | Argued from how the probe queues behind inference on a busy pod; not measured on the fixed build |

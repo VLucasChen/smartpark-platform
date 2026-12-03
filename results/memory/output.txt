@@ -1,0 +1,38 @@
+docker: linux aarch64, 8 CPUs, 4106604544 bytes
+== imgsz 448, chunk 6
+imgsz=448 frame=(1280, 720) limit=1536MiB after_warmup: cgroup_peak=713 rss_hwm=647
+  chunk  6: 20 results, cgroup_peak=954 MiB (62.1%) rss_hwm=881
+   exit 0  (137 = killed for memory)
+== imgsz 448, chunk 20
+imgsz=448 frame=(1280, 720) limit=1536MiB after_warmup: cgroup_peak=672 rss_hwm=671
+  chunk 20: 20 results, cgroup_peak=1536 MiB (100.0%) rss_hwm=1567
+   exit 0  (137 = killed for memory)
+== imgsz 640, chunk 6
+imgsz=640 frame=(1280, 720) limit=1536MiB after_warmup: cgroup_peak=677 rss_hwm=682
+  chunk  6: 20 results, cgroup_peak=1075 MiB (70.0%) rss_hwm=1077
+   exit 0  (137 = killed for memory)
+== imgsz 640, chunk 20
+imgsz=640 frame=(1280, 720) limit=1536MiB after_warmup: cgroup_peak=625 rss_hwm=681
+   exit 137  (137 = killed for memory)
+== imgsz 448, walk
+imgsz=448 frame=(1280, 720) limit=1536MiB after_warmup: cgroup_peak=677 rss_hwm=674
+  batch  2: cgroup_peak=751 MiB (48.9%) rss_hwm=734
+  batch  4: cgroup_peak=857 MiB (55.8%) rss_hwm=829
+  batch  6: cgroup_peak=902 MiB (58.8%) rss_hwm=870
+  batch  8: cgroup_peak=952 MiB (62.0%) rss_hwm=918
+  batch 10: cgroup_peak=1033 MiB (67.2%) rss_hwm=999
+  batch 12: cgroup_peak=1128 MiB (73.5%) rss_hwm=1094
+  batch 14: cgroup_peak=1198 MiB (78.0%) rss_hwm=1166
+  batch 16: cgroup_peak=1392 MiB (90.6%) rss_hwm=1365
+  batch 18: cgroup_peak=1536 MiB (100.0%) rss_hwm=1554
+   exit 137  (137 = killed for memory)
+== imgsz 640, walk
+imgsz=640 frame=(1280, 720) limit=1536MiB after_warmup: cgroup_peak=694 rss_hwm=679
+  batch  2: cgroup_peak=820 MiB (53.4%) rss_hwm=806
+  batch  4: cgroup_peak=967 MiB (63.0%) rss_hwm=918
+  batch  6: cgroup_peak=1103 MiB (71.8%) rss_hwm=1057
+  batch  8: cgroup_peak=1177 MiB (76.6%) rss_hwm=1138
+  batch 10: cgroup_peak=1339 MiB (87.2%) rss_hwm=1301
+  batch 12: cgroup_peak=1434 MiB (93.4%) rss_hwm=1394
+  batch 14: cgroup_peak=1536 MiB (100.0%) rss_hwm=1549
+   exit 137  (137 = killed for memory)

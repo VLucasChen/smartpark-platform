@@ -139,8 +139,9 @@ class YoloDetector(BaseDetector):
         """Run inference, splitting into chunks that fit the container's memory limit.
 
         Peak RSS grows roughly linearly with batch size (~51 MiB per 1280x720 image on
-        top of a ~996 MiB baseline). One forward pass over 2n=20 images would exceed a
-        1.5 GiB limit and the kernel would OOM-kill the pod, so the work is chunked.
+        top of a ~996 MiB baseline). At imgsz 640 one forward pass over 2n=20 images
+        exceeds a 1.5 GiB limit and the kernel OOM-kills the pod (results/memory/), and at
+        448 it comes close, so the work is chunked.
         Chunking costs a little throughput versus one large pass, and buys bounded memory.
         """
         self._pin_threads()               # cheap; ultralytics resets it on the first predict
