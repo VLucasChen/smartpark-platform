@@ -20,6 +20,7 @@ Each entry has the evidence it rests on in [DECISIONS.md](DECISIONS.md), [EXPERI
 | 9 | The result validator rejected two runs for the wrong reason | Fixed |
 | 10 | The Ingress had never worked, and nothing said so | Fixed and load-tested |
 | 11 | The private-bucket script looked for the cluster in another project | Fixed and tested |
+| 12 | An eight-pod run never started, and its evidence went with the cluster | Evidence now kept; likely cause worked around, not confirmed |
 
 ---
 
@@ -248,3 +249,23 @@ The fourth run exited 0, and its pod read the private bucket and answered querie
 not against its own inputs. Running it from a fresh cluster, rather than the one it grew up with, is what found all
 four faults. It also showed that a test run must collect its evidence whatever the script's exit code: the second
 run had done its work before failing, and only what was captured before the cluster was deleted could show it.
+
+## 12. An eight-pod run never started, and its evidence went with the cluster
+
+**What happened.** The shared-cache experiment ran four configurations in turn on one cluster with three service
+nodes. After the two four-pod runs, the rolling restart to eight pods stayed at one updated pod until its 10-minute
+timeout. The script exited, the teardown deleted the cluster, and the eight-pod pair produced no data.
+
+**Cause, likely but not confirmed.** Room on the nodes. Three `e2-standard-4` nodes had held eight 1 vCPU pods in
+the earlier eight-pod runs. This time they also held the Redis pod (half a core), and a rolling restart with
+`maxSurge: 1` needs a ninth pod's worth of room. The events that would show a `FailedScheduling` were not saved:
+the script saved evidence only after a load test, not when the rollout before it failed.
+
+**Fix.** `scripts/10_shared_cache.sh` now saves the pods, events and `kubectl describe` output when a rollout does
+not finish. The eight-pod pair ran again on a new cluster with four service nodes and started normally, which fits
+the cause above without proving it. The extra node took the cluster to the project's limit of 24 E2 vCPUs,
+checked before the run.
+
+**What it taught.** The same lesson as entry 11, one step earlier: evidence has to be collected on every way out of
+a script, including a failure before the measurement starts. An added component needs its share of the capacity
+plan, including the headroom a rolling update borrows.

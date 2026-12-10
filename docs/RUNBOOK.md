@@ -61,17 +61,18 @@ pip install -r requirements-dev.txt && pytest      # runs on the fake detector, 
 | `app/routers/health.py` | `/healthz` (liveness) and `/readyz` (readiness) probes |
 | `app/services/detector.py` | YOLO wrapper: model pool + thread pool, batched inference, annotated JPEG |
 | `app/services/parking.py` | Business logic: 2n sampling, caches, single-flight, load shedding, ranking |
+| `app/services/shared_cache.py` | Optional Redis tier behind the detection cache: shared counts and annotated frames, one detection per car park across pods, 5 s fallback to local caches on any Redis error |
 | `app/services/registry.py` | Car park discovery (10–99 car parks) + last-known status |
 | `app/services/camera.py` | Camera client (HTTP or in-process) |
 | `app/services/cache.py`, `request_log.py`, `dashboard.py` | TTL cache, request log ring buffer, matplotlib dashboard |
 | `app/middleware.py`, `app/logging_config.py` | Request ids, JSON structured logs, access log → request log |
 | `tests/` | pytest suite (runs with a fake detector, no weights needed) |
 | `Dockerfile`, `requirements.txt` | Multi-stage image, CPU-only torch, no weights baked in |
-| `k8s/` | ConfigMap, Deployment (init container + probes + resources), Service, HPA, PDB, Ingress, workload identity; `k8s/experiments/` for the in-cluster load generator and the inference benchmark |
+| `k8s/` | ConfigMap, Deployment (init container + probes + resources), Service, HPA, PDB, Ingress, workload identity; `k8s/experiments/` for the in-cluster load generator, the inference benchmark and the Redis used by the shared-cache experiment |
 | `terraform/` | The same infrastructure as `scripts/01_setup_gcp.sh`, as code; it made and destroyed the test clusters of the later experiments, see its README |
 | `locust/locustfile.py` | Load-generation script (+ optional step-load shape for benchmarking) |
-| `scripts/` | Numbered GCP scripts (setup → upload assets → build → deploy → benchmark → workload identity → in-cluster benchmark → liveness and capacity experiment → Ingress experiment), the result validator, plotting and per-pod analysis, the CI smoke test of the production image (`ci_smoke.sh`), and the detector evaluation (`acpds_*.py`, `cnr_prepare.py`) |
-| `results/` | Raw data behind every number in the docs: the first benchmark's Locust CSVs and plots, `incluster/` for the second, `liveness/` and `ingress/` for the later experiments, `evaluation/` for the detector evaluation, `memory/` for the inference memory reproduction and `private-bucket/` for the Workload Identity test |
+| `scripts/` | Numbered GCP scripts (setup → upload assets → build → deploy → benchmark → workload identity → in-cluster benchmark → liveness and capacity experiment → Ingress experiment → shared-cache experiment), the result validator, plotting and per-pod analysis, the CI smoke test of the production image (`ci_smoke.sh`), and the detector evaluation (`acpds_*.py`, `cnr_prepare.py`) |
+| `results/` | Raw data behind every number in the docs: the first benchmark's Locust CSVs and plots, `incluster/` for the second, `liveness/`, `ingress/` and `shared-cache/` for the later experiments, `shared-cache-local/` for the laptop check of the shared cache, `evaluation/` for the detector evaluation, `memory/` for the inference memory reproduction and `private-bucket/` for the Workload Identity test |
 
 ## API
 
@@ -209,6 +210,20 @@ The rolling update (`maxUnavailable: 0`) means old pods keep serving until the n
 `/readyz` with the new weights loaded. The container path stays `/models/model.pt`; only the
 *source object* changes, so the application needs no knowledge of model versioning.
 
+### Shared detection cache (optional)
+
+Off by default. To share detection results across pods through one Redis pod:
+
+```bash
+kubectl apply -f k8s/experiments/redis.yaml
+kubectl set env deploy/smartpark-api -c api SMARTPARK_REDIS_URL=redis://smartpark-redis:6379/0
+```
+
+`/api/ops/stats` then reports `shared_cache` counters per pod (hits, locks won and lost, waits, errors). Setting
+the variable to an empty value turns it off again. The Redis manifest has no persistence and no replica; it is
+what the experiment used, not a production setup. Tuning: `SMARTPARK_REDIS_TIMEOUT_SECONDS` (0.25),
+`SMARTPARK_SHARED_LOCK_SECONDS` (20), `SMARTPARK_SHARED_WAIT_SECONDS` (15).
+
 ### Tear down (protect the budget)
 
 ```bash
@@ -219,7 +234,7 @@ gcloud container clusters delete smartpark --zone australia-southeast1-a --quiet
 ## Benchmark (the first one, generated from a laptop)
 
 This is the early benchmark. The in-cluster runs and the 1, 2, 4 and 8 pod capacities are in
-[EXPERIMENTS.md](EXPERIMENTS.md); their scripts are `scripts/07_incluster.sh`, `08_liveness.sh` and `09_ingress.sh`.
+[EXPERIMENTS.md](EXPERIMENTS.md); their scripts are `scripts/07_incluster.sh`, `08_liveness.sh`, `09_ingress.sh` and `10_shared_cache.sh`.
 
 ```bash
 pip install locust
@@ -263,7 +278,7 @@ Interactive mode: `locust -f locust/locustfile.py --host http://<LB-IP>` then op
 
 ### Known limitations
 
-* The request log, caches and dashboard are **per pod**: with N replicas each pod sees ~1/N of the
+* The request log, the per-user cache and the dashboard are **per pod**, and so are the detection caches unless the shared cache is on: with N replicas each pod sees ~1/N of the
   traffic. The active-users count is the one place where that would change the answer, because the question is "the
   number of users who used the platform" — so it fans out: the pod that receives the query
   resolves the headless Service `smartpark-api-peers`, which DNS answers with one address per
@@ -273,8 +288,8 @@ Interactive mode: `locust -f locust/locustfile.py --host http://<LB-IP>` then op
   to 30 because no user reached two pods in that run, and the platform query returned
   **30, pods_counted 3**. The overlap case is the test with one user on both of two pods. A peer that does not answer within 1.5 s is reported in
   `pods_unreachable`, which makes the count an explicit floor rather than a silent undercount.
-  The caches and dashboard remain per pod; a shared store (Redis / Memorystore) is the production
-  answer for those and was left out to keep the running cost down.
+  The dashboard and the per-user cache remain per pod. Detection results can be shared through Redis
+  (`SMARTPARK_REDIS_URL`, off by default; see "Shared detection cache" above and docs/EXPERIMENTS.md, section 6).
 * **L4 connection pinning.** `type: LoadBalancer` balances per TCP *connection*, not per request,
   so keep-alive clients stay bound to one pod. Measured: one pod at 994m CPU while a second sat
   at 3m with zero requests; with `Connection: close` the same load split 16/16. This also skews

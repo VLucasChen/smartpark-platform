@@ -1,0 +1,267 @@
+"""Detection counts shared by every pod through Redis.
+
+Each pod keeps its own TTL caches (see cache.py). Without this module every pod detects every
+car park once per TTL, so the background work grows with the number of pods: measured at 40-65%
+of each pod's CPU. With it, the first pod to detect a car park publishes the count and the
+others read it, so each car park is detected about once per TTL across the whole deployment.
+
+What is shared, and what is not:
+
+- The counts (a few dozen bytes each), and the annotated image of the frame each count came from
+  (about 280 KB of base64: under 6 MB for 20 car parks, under 28 MB for 99). Measured locally with
+  three replicas, sharing only the counts still left 282 of 311 inferences repeated, because every
+  replica annotated every car park itself.
+- Every count carries a random frame id, and an annotated image is stored under the id of the frame
+  it was drawn on. An image is served only when its id matches the current count's, so the picture
+  and the number always come from the same photo, as they do within one pod.
+- The raw frames are not shared; a pod that needs to draw on a frame it does not have takes a new photo.
+- A short lock (``SET NX`` with an expiry) makes one pod the owner of a missing car park; the
+  others poll for its result instead of running the same inference. The expiry means a pod that
+  dies holding the lock blocks the others for at most ``lock_seconds``.
+
+Redis is an accelerator, never a dependency. Every call has a short timeout, and after an
+error the cache stops calling Redis for ``backoff_seconds``. While it is down a pod behaves
+exactly as it did before this module existed: it detects every car park itself.
+"""
+
+import asyncio
+import contextlib
+import json
+import logging
+import os
+import socket
+import time
+import uuid
+
+from app.services.detector import DetectionResult
+
+log = logging.getLogger("smartpark.shared_cache")
+
+# Delete the lock only if this pod still owns it. Without the check, a pod whose lock had
+# already expired could delete the lock another pod took after it.
+_RELEASE = "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end"
+
+
+class SharedCountCache:
+    def __init__(self, client, ttl_seconds: float, lock_seconds: float, wait_seconds: float,
+                 poll_seconds: float = 0.05, backoff_seconds: float = 5.0, prefix: str = "smartpark",
+                 owner: str | None = None):
+        self.client = client
+        self.ttl = ttl_seconds
+        self.lock_seconds = lock_seconds
+        self.wait_seconds = wait_seconds
+        self.poll_seconds = poll_seconds
+        self.backoff_seconds = backoff_seconds
+        self.prefix = prefix
+        self.owner = owner or f"{socket.gethostname()}:{os.getpid()}"   # the pod name in Kubernetes
+        self._down_until = 0.0
+        self.hits = 0
+        self.misses = 0
+        self.locks_won = 0
+        self.locks_lost = 0
+        self.waited_hits = 0
+        self.wait_gave_up = 0
+        self.image_hits = 0
+        self.errors = 0
+
+    # ------------------------------------------------------------------ keys
+    def _count_key(self, carpark_id: str) -> str:
+        return f"{self.prefix}:count:{carpark_id}"
+
+    def _image_key(self, carpark_id: str) -> str:
+        return f"{self.prefix}:image:{carpark_id}"
+
+    def _lock_key(self, carpark_id: str) -> str:
+        return f"{self.prefix}:lock:{carpark_id}"
+
+    # ------------------------------------------------------------------ availability
+    @property
+    def available(self) -> bool:
+        return time.monotonic() >= self._down_until
+
+    def _failed(self, what: str, exc: Exception) -> None:
+        self.errors += 1
+        if self.available:
+            log.warning("redis unavailable, using local caches only",
+                        extra={"data": {"op": what, "error": repr(exc), "retry_in_s": self.backoff_seconds}})
+        self._down_until = time.monotonic() + self.backoff_seconds
+
+    # ------------------------------------------------------------------ reads
+    async def get_many(self, carpark_ids: list[str]) -> dict[str, tuple[DetectionResult, float]]:
+        """Return ``{carpark_id: (result, seconds_left)}`` for the counts that are in Redis.
+
+        ``seconds_left`` lets the caller cache the count locally only for what remains of its
+        shared lifetime. Caching it for a full TTL would let a count be served up to twice the TTL
+        after the frame it came from.
+        """
+        if not carpark_ids or not self.available:
+            return {}
+        try:
+            raw = await self.client.mget([self._count_key(c) for c in carpark_ids])
+        except Exception as exc:                                      # noqa: BLE001
+            self._failed("mget", exc)
+            return {}
+        now = time.time()
+        found: dict[str, tuple[DetectionResult, float]] = {}
+        for cid, value in zip(carpark_ids, raw, strict=True):
+            if value is None:
+                continue
+            try:
+                d = json.loads(value)
+                left = self.ttl - (now - d["at"])
+                if left <= 0:
+                    continue
+                found[cid] = (DetectionResult(d["free"], d["occupied"], d["confidence"], 0.0), left)
+            except (ValueError, KeyError, TypeError):
+                continue                                              # a malformed entry is a miss
+        self.hits += len(found)
+        self.misses += len(carpark_ids) - len(found)
+        return found
+
+    # ------------------------------------------------------------------ writes
+    async def put(self, carpark_id: str, det: DetectionResult) -> str | None:
+        """Publish a count, and its annotated image if it has one, and release this pod's lock.
+        Returns the frame id the count was stored under (None if Redis is unavailable)."""
+        if not self.available:
+            return None
+        frame = uuid.uuid4().hex[:16]
+        px = int(self.ttl * 1000)
+        value = json.dumps({"free": det.available_spaces, "occupied": det.occupied_spaces,
+                            "confidence": det.confidence_score, "at": time.time(), "frame": frame})
+        try:
+            async with self.client.pipeline(transaction=False) as pipe:
+                pipe.set(self._count_key(carpark_id), value, px=px)
+                if det.annotated_jpeg_b64:
+                    pipe.set(self._image_key(carpark_id), json.dumps({"frame": frame, "jpeg_b64": det.annotated_jpeg_b64}),
+                             px=px)
+                pipe.eval(_RELEASE, 1, self._lock_key(carpark_id), self.owner)
+                await pipe.execute()
+        except Exception as exc:                                      # noqa: BLE001
+            self._failed("put", exc)
+            return None
+        return frame
+
+    async def put_image(self, carpark_id: str, frame: str, jpeg_b64: str) -> None:
+        """Publish the annotated image of an already published count's frame."""
+        if not self.available:
+            return
+        try:
+            await self.client.set(self._image_key(carpark_id), json.dumps({"frame": frame, "jpeg_b64": jpeg_b64}),
+                                  px=int(self.ttl * 1000))
+        except Exception as exc:                                      # noqa: BLE001
+            self._failed("put_image", exc)
+
+    async def get_annotated(self, carpark_id: str) -> tuple[DetectionResult, float] | None:
+        """The current count with the annotated image of its own frame, if another pod drew it."""
+        if not self.available:
+            return None
+        try:
+            count, image = await self.client.mget([self._count_key(carpark_id), self._image_key(carpark_id)])
+        except Exception as exc:                                      # noqa: BLE001
+            self._failed("get_annotated", exc)
+            return None
+        if count is None or image is None:
+            return None
+        try:
+            c, i = json.loads(count), json.loads(image)
+            left = self.ttl - (time.time() - c["at"])
+            if left <= 0 or c.get("frame") is None or c["frame"] != i["frame"]:
+                return None                                           # drawn on a different photo
+            self.image_hits += 1
+            return DetectionResult(c["free"], c["occupied"], c["confidence"], 0.0, i["jpeg_b64"]), left
+        except (ValueError, KeyError, TypeError):
+            return None
+
+    # ------------------------------------------------------------------ locks
+    async def claim(self, carpark_ids: list[str]) -> tuple[list[str], list[str]]:
+        """Split car parks into ``(mine, theirs)``: the ones this pod should detect, and the ones
+        another pod is already detecting. With Redis down, every car park is this pod's."""
+        if not carpark_ids or not self.available:
+            return list(carpark_ids), []
+        try:
+            async with self.client.pipeline(transaction=False) as pipe:
+                for cid in carpark_ids:
+                    pipe.set(self._lock_key(cid), self.owner, nx=True, px=int(self.lock_seconds * 1000))
+                won = await pipe.execute()
+        except Exception as exc:                                      # noqa: BLE001
+            self._failed("claim", exc)
+            return list(carpark_ids), []
+        mine = [c for c, ok in zip(carpark_ids, won, strict=True) if ok]
+        theirs = [c for c, ok in zip(carpark_ids, won, strict=True) if not ok]
+        self.locks_won += len(mine)
+        self.locks_lost += len(theirs)
+        return mine, theirs
+
+    async def release(self, carpark_ids: list[str]) -> None:
+        """Give up locks without publishing a count, so waiting pods stop waiting at once
+        (used when the photo or the inference failed)."""
+        if not carpark_ids or not self.available:
+            return
+        try:
+            async with self.client.pipeline(transaction=False) as pipe:
+                for cid in carpark_ids:
+                    pipe.eval(_RELEASE, 1, self._lock_key(cid), self.owner)
+                await pipe.execute()
+        except Exception as exc:                                      # noqa: BLE001
+            self._failed("release", exc)
+
+    async def wait_for(self, carpark_ids: list[str]) -> dict[str, tuple[DetectionResult, float]]:
+        """Poll for counts another pod is producing.
+
+        Stops waiting for a car park as soon as its count appears, or as soon as its lock is gone
+        without a count (the owner failed and released it), or after ``wait_seconds``. Whatever is
+        not returned, the caller detects itself.
+        """
+        found: dict[str, tuple[DetectionResult, float]] = {}
+        pending = list(carpark_ids)
+        deadline = time.monotonic() + self.wait_seconds
+        while pending and self.available and time.monotonic() < deadline:
+            await asyncio.sleep(self.poll_seconds)
+            try:
+                async with self.client.pipeline(transaction=False) as pipe:
+                    pipe.mget([self._count_key(c) for c in pending])
+                    for cid in pending:
+                        pipe.exists(self._lock_key(cid))
+                    raw, *locked = await pipe.execute()
+            except Exception as exc:                                  # noqa: BLE001
+                self._failed("wait", exc)
+                break
+            still = []
+            now = time.time()
+            for cid, value, held in zip(pending, raw, locked, strict=True):
+                if value is not None:
+                    try:
+                        d = json.loads(value)
+                        found[cid] = (DetectionResult(d["free"], d["occupied"], d["confidence"], 0.0),
+                                      max(self.ttl - (now - d["at"]), 0.001))
+                        continue
+                    except (ValueError, KeyError, TypeError):
+                        pass
+                if held:
+                    still.append(cid)
+            pending = still
+        self.waited_hits += len(found)
+        self.wait_gave_up += len(carpark_ids) - len(found)
+        return found
+
+    async def aclose(self) -> None:
+        with contextlib.suppress(Exception):
+            await self.client.aclose()
+
+    def stats(self) -> dict:
+        return {"enabled": True, "available": self.available, "hits": self.hits, "misses": self.misses,
+                "locks_won": self.locks_won, "locks_lost": self.locks_lost, "waited_hits": self.waited_hits, "image_hits": self.image_hits,
+                "wait_gave_up": self.wait_gave_up, "errors": self.errors}
+
+
+def build_shared_cache(settings) -> SharedCountCache | None:
+    if not settings.redis_url:
+        return None
+    import redis.asyncio as redis  # imported only when the shared cache is enabled
+
+    client = redis.from_url(settings.redis_url, socket_timeout=settings.redis_timeout_seconds,
+                            socket_connect_timeout=settings.redis_timeout_seconds,
+                            health_check_interval=30)
+    return SharedCountCache(client, ttl_seconds=settings.cache_ttl_seconds,
+                            lock_seconds=settings.shared_lock_seconds,
+                            wait_seconds=settings.shared_wait_seconds)

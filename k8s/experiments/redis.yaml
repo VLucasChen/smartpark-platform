@@ -1,0 +1,48 @@
+# One Redis for the shared detection cache experiment (scripts/10_shared_cache.sh).
+#
+# A single in-cluster pod with no persistence: the cache holds nothing that cannot be detected again, and
+# the service keeps working without it (app/services/shared_cache.py). A production deployment would use a
+# managed instance (Memorystore for Redis) for failover and maintenance; this is enough to measure what
+# sharing the cache buys.
+#
+# 500m is generous for its load (a pod keeps each picture it fetched until the count expires, so Redis serves
+# about one picture per car park, per pod, per TTL); measured, it peaked at 24m. Eight API pods plus Redis need
+# four e2-standard-4 service nodes. By allocatable CPU (3167m a node), three hold the eight pods (3 + 3 + 2) and
+# Redis beside the two, but not the extra 1000m pod a rolling restart adds (docs/POSTMORTEMS.md, entry 12).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: smartpark-redis
+  labels: {app: smartpark-redis}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: smartpark-redis}
+  template:
+    metadata:
+      labels: {app: smartpark-redis}
+    spec:
+      containers:
+        - name: redis
+          image: redis:8.2-alpine
+          # No snapshots, no append-only file; evict the least recently used keys if memory ever runs out
+          # (20 car parks need about 6 MB, 99 about 30 MB).
+          args: ["--save", "", "--appendonly", "no", "--maxmemory", "200mb", "--maxmemory-policy", "allkeys-lru"]
+          ports:
+            - containerPort: 6379
+          resources:
+            requests: {cpu: 500m, memory: 256Mi}
+            limits:   {cpu: 500m, memory: 256Mi}
+          readinessProbe:
+            exec: {command: ["redis-cli", "ping"]}
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: smartpark-redis
+spec:
+  selector: {app: smartpark-redis}
+  ports:
+    - port: 6379
+      targetPort: 6379

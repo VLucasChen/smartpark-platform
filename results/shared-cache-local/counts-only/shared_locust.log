@@ -1,0 +1,23 @@
+[2026-12-10 22:24:59,041] lucasdeMacBook-Pro/INFO/locust.main: Starting Locust 2.42.6
+[2026-12-10 22:24:59,044] lucasdeMacBook-Pro/INFO/locust.main: Run time limit set to 300 seconds
+[2026-12-10 22:24:59,045] lucasdeMacBook-Pro/INFO/locust.runners: Ramping to 60 users at a rate of 20.00 per second
+[2026-12-10 22:25:01,071] lucasdeMacBook-Pro/INFO/locust.runners: All users spawned: {"ParkingUser": 60} (60 total users)
+[2026-12-10 22:29:58,670] lucasdeMacBook-Pro/INFO/locust.main: --run-time limit reached, shutting down
+[2026-12-10 22:29:58,715] lucasdeMacBook-Pro/INFO/locust.main: Shutting down (exit code 0)
+Type     Name                                                                          # reqs      # fails |    Avg     Min     Max    Med |   req/s  failures/s
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+GET      /api/annotate-carpark                                                           1603     0(0.00%) |     24       1     947      8 |    5.35        0.00
+GET      /api/find-carparks                                                              6473     0(0.00%) |     10       1     962      7 |   21.61        0.00
+GET      /api/ops/active-users                                                            808     0(0.00%) |      8       1     539      7 |    2.70        0.00
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+         Aggregated                                                                      8884     0(0.00%) |     12       1     962      7 |   29.66        0.00
+
+Response time percentiles (approximated)
+Type     Name                                                                                  50%    66%    75%    80%    90%    95%    98%    99%  99.9% 99.99%   100% # reqs
+--------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
+GET      /api/annotate-carpark                                                                   8     10     11     15     89    110    130    160    660    950    950   1603
+GET      /api/find-carparks                                                                      7      8      8      9     11     13     20     36    950    960    960   6473
+GET      /api/ops/active-users                                                                   7      8      9      9     11     14     21     42    540    540    540    808
+--------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
+         Aggregated                                                                              7      8      9      9     12     21     94    120    950    960    960   8884
+

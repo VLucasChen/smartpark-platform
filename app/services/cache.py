@@ -33,7 +33,9 @@ class TTLCache:
             self.hits += 1
             return item[1]
 
-    def set(self, key: Hashable, value: Any) -> None:
+    def set(self, key: Hashable, value: Any, ttl: float | None = None) -> None:
+        """Store ``value`` for ``ttl`` seconds, or for the cache's own TTL when not given (a count
+        read from the shared cache is kept only for what is left of its shared lifetime)."""
         now = time.monotonic()
         with self._lock:
             if len(self._data) >= self.max_entries:
@@ -44,7 +46,7 @@ class TTLCache:
                 # a bound that is not enforced is not a bound.
                 while len(self._data) >= self.max_entries:
                     self._data.pop(min(self._data, key=lambda k: self._data[k][0]))
-            self._data[key] = (now + self.ttl, value)
+            self._data[key] = (now + (self.ttl if ttl is None else min(ttl, self.ttl)), value)
 
     def discard(self, key: Hashable) -> None:
         with self._lock:

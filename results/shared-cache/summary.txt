@@ -1,0 +1,26 @@
+== local4: 4 pods
+  requests 156912, failed 2367 (1.51%)
+  detector images 4757 (per pod [1146, 1177, 1187, 1247]), 30.3 per 1,000 requests
+  ranking images 1290 for 114050 find-carparks requests (11.3 per 1,000); picture images 3467 for 28419 annotate-carpark requests (122.0 per 1,000)
+  service pod CPU samples: mean 803m, max 1000m
+  redis CPU samples: max 13m of a 500m limit (running, not used by this configuration)
+== shared4: 4 pods
+  requests 455368, failed 6338 (1.39%)
+  detector images 5441 (per pod [1222, 1314, 1349, 1556]), 11.9 per 1,000 requests
+  ranking images 1081 for 332473 find-carparks requests (3.3 per 1,000); picture images 4360 for 82251 annotate-carpark requests (53.0 per 1,000)
+  shared cache hits 1023, misses 1534, locks_won 475, locks_lost 1038, waited_hits 880, image_hits 1544, wait_gave_up 158, errors 306
+  service pod CPU samples: mean 808m, max 1001m
+  redis CPU samples: max 24m of a 500m limit
+== local8: 8 pods
+  requests 325584, failed 19127 (5.87%)
+  detector images 10821 (per pod [1291, 1300, 1306, 1335, 1336, 1343, 1377, 1533]), 33.2 per 1,000 requests
+  ranking images 2896 for 236864 find-carparks requests (12.2 per 1,000); picture images 7925 for 58760 annotate-carpark requests (134.9 per 1,000)
+  service pod CPU samples: mean 839m, max 1001m
+  redis CPU samples: max 12m of a 500m limit (running, not used by this configuration)
+== shared8: 8 pods
+  requests 762293, failed 10877 (1.43%)
+  detector images 8468 (per pod [986, 998, 999, 1065, 1083, 1087, 1117, 1133]), 11.1 per 1,000 requests
+  ranking images 1364 for 554681 find-carparks requests (2.5 per 1,000); picture images 7104 for 137923 annotate-carpark requests (51.5 per 1,000)
+  shared cache hits 2568, misses 1906, locks_won 287, locks_lost 1603, waited_hits 1429, image_hits 3401, wait_gave_up 174, errors 937
+  service pod CPU samples: mean 803m, max 1002m
+  redis CPU samples: max 19m of a 500m limit

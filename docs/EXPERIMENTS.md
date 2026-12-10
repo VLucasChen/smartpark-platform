@@ -1,9 +1,10 @@
 # Experiments after the first benchmark
 
 The first benchmark ([DECISIONS.md](DECISIONS.md#what-the-first-laptop-generated-run-measured)) left three questions open, and testing them raised
-two more. This page records how each was tested and what came out, including where the answer is "not
+three more. This page records how each was tested and what came out, including where the answer is "not
 established". The criteria were written before the runs. Raw data is in [`results/incluster/`](../results/incluster/),
-[`results/liveness/`](../results/liveness/) and [`results/ingress/`](../results/ingress/).
+[`results/liveness/`](../results/liveness/), [`results/ingress/`](../results/ingress/) and
+[`results/shared-cache/`](../results/shared-cache/).
 
 **Summary.** The in-cluster load changed the picture. One pod meets the service level up to about 200 users,
 not 330. The first in-cluster runs at two, four and eight pods started too high to find their capacity, and at
@@ -11,7 +12,10 @@ four and eight pods the pods restarted under overload. Later runs (section 4) fo
 the liveness probe, fixed it, and measured all four capacities: 200, 300, 700 and 1,000 users for 1, 2, 4 and 8
 pods. The layer-7 Ingress, which had never worked, was found to be ignored by GKE and fixed (section 5); it spreads
 requests evenly but costs throughput while caches are per pod. Faster inference runtimes did not help on the
-target hardware. A pod spends about half its CPU on detector work that the other pods repeat.
+target hardware. A pod spends about half its CPU on detector work that the other pods repeat. Sharing the
+detector's results through Redis (section 6) cut that work per request by 2.5 to 3 times. Measured against a
+baseline run on the same cluster, it raised four pods from 600 to 1,300 users and eight pods from 1,000 to 1,200
+or 1,600 users, depending on how one marginal step is read.
 
 ## 1. What is the real capacity of 2, 4 and 8 pods?
 
@@ -237,6 +241,71 @@ fails on the old form.
   validator as possibly limited by the offered load. Locust ran inside the cluster and reached the load balancer
   through its public address, which is not the path of a user on the internet.
 
+## 6. Does a cache shared across pods raise capacity?
+
+**Why it was open.** Section 2 found each pod running the detector on every car park, alone or as one of
+four, and section 5 found the per-pod caches making the Ingress expensive. Both point to sharing the detector's
+results across pods.
+
+**What was built.** `app/services/shared_cache.py` puts a second cache tier in Redis behind each pod's own.
+- A pod looks in its own cache first, then in Redis. A count found in Redis is kept locally only for what is
+  left of its 60 s lifetime.
+- For a ranking that needs a car park that is in neither, the pod takes a short lock in Redis (`SET NX PX`), so
+  only one pod runs the detector. The others wait up to 15 s for its result and then detect for themselves. A lock is released
+  only by its owner.
+- The detecting pod draws the annotated picture in the same pass and stores it with the count under one frame
+  id, so a picture is never shown next to another photo's count.
+- Any Redis error sends the pod back to its own caches for 5 s. Redis is never required.
+
+The design was checked on a laptop first, where it cut detection work 5.5 times and losing Redis cost no
+requests ([`results/shared-cache-local/`](../results/shared-cache-local/)). The two versions before it, and
+why they did not work, are kept there. 19 unit tests use an in-memory Redis
+(`tests/test_shared_cache.py`).
+
+**Method.** `scripts/10_shared_cache.sh`, on GKE with the project's model, one Redis pod (500m CPU) and the
+in-cluster Locust of section 1. Two pairs:
+- four pods, with and without sharing, on three service nodes;
+- eight pods, with and without sharing, on a second cluster with four service nodes. The first attempt at
+  eight pods on three nodes did not start; see the results README.
+
+Within a pair, the runs differ in `SMARTPARK_REDIS_URL` and in how high the ramp goes: the ramps are those behind
+the published capacities, and the shared runs go higher. Each run starts from restarted pods and an empty Redis.
+
+**Criteria.** Sharing helps if it raises the highest step that meets the service level against a baseline run
+in the same pair. It does its job if the detector's images per request fall. It is safe if Redis is not the
+new limit and its failures do not fail requests.
+
+**Result.**
+
+| | 4 pods | 4 pods, shared | 8 pods | 8 pods, shared |
+|---|---|---|---|---|
+| Highest step meeting the service level | 600 | **1,300** | 1,000 | **1,600** (1,400 missed at 1.03%) |
+| Peak goodput | 196 req/s | 296 req/s | 324 req/s | 536 req/s |
+| Detector images per 1,000 requests | 30.3 | 11.9 | 33.2 | 11.1 |
+| Pictures, share of those images | 73% | 80% | 73% | 84% |
+| Redis CPU, highest sample | | 24m of 500m | | 19m of 500m |
+
+- **Helps: yes.** Four pods carried 2.2 times the users. At eight pods the rule gives 1.6 times. Read
+  conservatively, stopping at the first failing step (1,400, which missed by 0.03 points), it gives 1.2 times.
+  Peak goodput rose 1.5 times at four pods and 1.66 times at eight.
+- **Does its job: for rankings, and only partly for pictures.** Detection work per request fell 2.5 to 3 times
+  overall. For rankings it fell 3.4 to 4.9 times; for pictures, 2.3 to 2.6 times, and pictures became 80% to 84%
+  of what was left. `annotate` reads a picture from Redis but takes no lock, so when the picture is not there for
+  it, each pod that is asked draws its own. The laptop check, at much lighter load, did not show this. The same
+  lock for pictures is the next change; it has not been built or measured.
+- **Redis is not the limit.** Under 5% of its CPU limit and 12 MiB of memory, nothing evicted. 306 and 937
+  Redis calls failed. The ones logged, the 46 and 79 that started a 5 s back-off, were all 250 ms client
+  timeouts, at loads where the pods were at their CPU limit. During a back-off the pods detected for themselves,
+  as designed.
+- **The baselines differ from the published run by up to a step.** `local8` matched the published 1,000 users.
+  `local4` carried 600 against the published 700 on the same ramp, its 700 step failing at 1.74%. That run also
+  used a newer image and another cluster, so the gap is not isolated. Either way, it is why each comparison is
+  within a pair, and why a one-step difference is not treated as a result.
+- **Not changed by sharing:** the 502s from each pod's simulated camera under overload (363 and 3,121 in the
+  shared runs, which were driven much harder; 264 in `local8`), and no pod restarted.
+- **Limits.** One run per configuration, one Redis pod with no replica, and losing Redis was tested only on the
+  laptop. The layer-7 Ingress, which section 5 said would pay off once caches are shared, was not rerun.
+
 ## Cost
 
 The cluster (five `e2-standard-4` nodes, about AUD 1.46 an hour including the management fee) ran from about
@@ -272,6 +341,18 @@ local timers stopped; the scheduler deleted the cluster on time, but it had been
 test's results, which were only copied at the end, were lost with the cluster. The runs after it copied the
 results out after every step and set the scheduler about 15 minutes after the expected end.
 
+The shared-cache runs of section 6 took two clusters on 10 December, made and deleted by one command that also set a
+Cloud Scheduler deletion before any load ran. By the same method, scaling the hourly rate to the node count:
+
+| Run | Cluster up (UTC) | Estimate |
+|---|---|---|
+| Four pods twice, eight pods failed to start (five nodes) | 12:53 to 14:21 | AUD 2.1 |
+| Eight pods twice (six nodes) | 15:26 to 16:50 | AUD 2.5 |
+| Total | | about AUD 4.6 |
+
+Both finished well before their scheduled deletion, and the leftover check after each found nothing but the
+project's default service account.
+
 ## What this changes
 
 - The first benchmark's table is a laptop measurement. Its one-pod row overstated capacity, and its
@@ -280,5 +361,7 @@ results out after every step and set the scheduler about 15 minutes after the ex
 - The restarts under overload were the liveness probe, and the relaxed probe removes them.
 - The Ingress works now, and balances requests evenly, but loses about a fifth of the throughput because each
   pod's caches stop matching the traffic it gets. The deployment stays on the layer-4 Service.
-- The leading cost on a pod is duplicated detection, and it is also what makes the Ingress expensive. A cache
-  shared across replicas is the fix to test next; it has not been tried, so there is no claim here that it helps.
+- The leading cost on a pod was duplicated detection. A cache shared through Redis removes most of it, and
+  carries 2.2 times the users at four pods and 1.2 to 1.6 times at eight, against a baseline run on the same
+  cluster (section 6). Pictures do not take its lock yet, and were most of the detection left. It is off by
+  default (`SMARTPARK_REDIS_URL` empty), and the deployment does not yet include Redis. The layer-7 Ingress has not been measured with it.

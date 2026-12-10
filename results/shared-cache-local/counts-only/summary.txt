@@ -1,0 +1,4 @@
+run       images  annotate  ranking            per pod  requests  failed   req/s  avg ms  shared cache
+local        600       300      300    [201, 199, 200]      8878       0   29.65      20  off
+shared       311       282       29     [92, 104, 115]      8875       0   29.65      13  hits=244 locks_won=29 locks_lost=40 waited_hits=40 wait_gave_up=0 errors=0
+outage       438       296      142    [141, 147, 150]      8858       0   29.56      31  hits=142 locks_won=45 locks_lost=32 waited_hits=32 wait_gave_up=0 errors=37

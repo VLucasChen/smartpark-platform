@@ -16,10 +16,21 @@ GSA="smartpark-assets@${PROJECT_ID}.iam.gserviceaccount.com"
 NODE_POOL="${NODE_POOL:-default-pool}"      # the pool made by 01_setup_gcp.sh; terraform/ calls it "main"
 
 echo "==> enabling Workload Identity on the cluster (in-place update: measured 10 min, then the node pool update below took about 7 more)"
-gcloud container clusters update "$CLUSTER" --zone "$ZONE" \
-  --workload-pool="${PROJECT_ID}.svc.id.goog" --quiet
-gcloud container node-pools update "$NODE_POOL" --cluster "$CLUSTER" --zone "$ZONE" \
-  --workload-metadata=GKE_METADATA --quiet
+# Skipped when already done, for example on a cluster created with --workload-pool.
+if [ "$(gcloud container clusters describe "$CLUSTER" --zone "$ZONE" --format='value(workloadIdentityConfig.workloadPool)')" \
+     = "${PROJECT_ID}.svc.id.goog" ]; then
+  echo "   already enabled on the cluster"
+else
+  gcloud container clusters update "$CLUSTER" --zone "$ZONE" \
+    --workload-pool="${PROJECT_ID}.svc.id.goog" --quiet
+fi
+if [ "$(gcloud container node-pools describe "$NODE_POOL" --cluster "$CLUSTER" --zone "$ZONE" \
+        --format='value(config.workloadMetadataConfig.mode)')" = GKE_METADATA ]; then
+  echo "   already enabled on the node pool"
+else
+  gcloud container node-pools update "$NODE_POOL" --cluster "$CLUSTER" --zone "$ZONE" \
+    --workload-metadata=GKE_METADATA --quiet
+fi
 
 echo "==> creating the Google service account"
 gcloud iam service-accounts describe "$GSA" >/dev/null 2>&1 || \

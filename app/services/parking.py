@@ -29,6 +29,7 @@ from app.services.cache import TTLCache
 from app.services.camera import CameraError, CameraService, Photo
 from app.services.detector import BaseDetector, DetectionResult
 from app.services.registry import CarPark, CarParkRegistry
+from app.services.shared_cache import SharedCountCache
 
 log = logging.getLogger("smartpark.parking")
 
@@ -58,8 +59,10 @@ class AnnotateOutcome:
 
 
 class ParkingService:
-    def __init__(self, settings: Settings, registry: CarParkRegistry, camera: CameraService, detector: BaseDetector):
+    def __init__(self, settings: Settings, registry: CarParkRegistry, camera: CameraService, detector: BaseDetector,
+                 shared: SharedCountCache | None = None):
         self.settings = settings
+        self.shared = shared        # counts shared with the other pods through Redis; None = per pod only
         self.registry = registry
         self.camera = camera
         self.detector = detector
@@ -73,6 +76,10 @@ class ParkingService:
         self.frame_cache = TTLCache(settings.cache_ttl_seconds)
         self._pending: dict[str, asyncio.Future] = {}   # single-flight per car park
         self.shed_count = 0
+        self.annotate_inferences = 0    # images run for /api/annotate-carpark, apart from the rankings
+        # Frame id under which this pod published the count it holds for a car park, so an annotated
+        # image drawn later on the same frame can be shared under the same id.
+        self._published_frame: dict[str, str] = {}
         # Admission control. The previous version asked the detector for its in-flight
         # count, but that counter only rises inside predict_batch, which happens after the
         # photos have been fetched and decoded. Every request that arrived during those
@@ -104,9 +111,12 @@ class ParkingService:
     async def _detect_many(self, carparks: list[CarPark]) -> tuple[dict[CarPark, DetectionResult], int, float]:
         loop = asyncio.get_running_loop()
         results: dict[CarPark, DetectionResult] = {}
-        to_run: list[tuple[CarPark, asyncio.Future]] = []
+        mine: list[tuple[CarPark, asyncio.Future]] = []
         to_wait: list[tuple[CarPark, asyncio.Future]] = []
 
+        # Synchronous up to here: the local single-flight entries are registered before the first
+        # await, so a request arriving while this one talks to Redis joins it instead of starting
+        # a second lookup of the same car parks.
         for cp in carparks:
             if (d := self.detection_cache.get(cp.carpark_id)) is not None:
                 results[cp] = d
@@ -115,56 +125,66 @@ class ParkingService:
             else:
                 fut = loop.create_future()
                 self._pending[cp.carpark_id] = fut
-                to_run.append((cp, fut))
+                mine.append((cp, fut))
 
         failed = 0
         inference_ms = 0.0
-        if to_run:
+        owned = list(mine)                                # the futures this request must settle
+        if mine:
+            claimed: list[str] = []
             try:
-                with self._admission() as hold:
-                    photos = await asyncio.gather(
-                        *(self.camera.take_photo(cp) for cp, _ in to_run), return_exceptions=True)
-                    ok: list[tuple[CarPark, asyncio.Future, Photo]] = []
-                    for (cp, fut), photo in zip(to_run, photos, strict=True):
-                        if isinstance(photo, Exception):
-                            failed += 1
-                            log.warning("photo failed", extra={"data": {"carpark_id": cp.carpark_id, "error": str(photo)}})
-                            _fail_single_flight(fut, photo)
-                        else:
-                            ok.append((cp, fut, photo))
-                    if ok:
-                        # return_exceptions: a single corrupt frame used to fail the whole
-                        # gather, so one bad camera lost every car park in the batch.
-                        decoded = await asyncio.gather(
-                            *(asyncio.to_thread(_decode, p.data) for _, _, p in ok),
-                            return_exceptions=True)
-                        usable, images = [], []
-                        for (cp, fut, photo), img in zip(ok, decoded, strict=True):
-                            if isinstance(img, Exception):
-                                failed += 1
-                                log.warning("decode failed", extra={"data": {"carpark_id": cp.carpark_id,
-                                                                            "error": str(img)}})
-                                _fail_single_flight(fut, img)
-                            else:
-                                usable.append((cp, fut, photo))
-                                images.append(img)
-                        ok = usable
-                    if ok:
-                        dets = await self.detector.predict_batch(images, hold=hold)
-                        for (cp, fut, photo), det in zip(ok, dets, strict=True):
-                            inference_ms += det.inference_ms
-                            self._store(cp, det, photo.data)
+                theirs: list[tuple[CarPark, asyncio.Future]] = []
+                if self.shared is not None:
+                    # 1. Another pod may already have this count.
+                    found = await self.shared.get_many([cp.carpark_id for cp, _ in mine])
+                    rest = []
+                    for cp, fut in mine:
+                        if cp.carpark_id in found:
+                            det, left = found[cp.carpark_id]
+                            self._adopt(cp, det, left)
                             results[cp] = det
-                            # A waiter that timed out may already have finished this future.
                             if not fut.done():
                                 fut.set_result(det)
+                        else:
+                            rest.append((cp, fut))
+                    # 2. Of the rest, run only what no other pod is running.
+                    won, _ = await self.shared.claim([cp.carpark_id for cp, _ in rest])
+                    claimed = won
+                    won_set = set(won)
+                    mine = [(cp, f) for cp, f in rest if cp.carpark_id in won_set]
+                    theirs = [(cp, f) for cp, f in rest if cp.carpark_id not in won_set]
+
+                # Wait for the other pods while detecting this pod's share. If this pod's part fails
+                # (shed, deadline), stop waiting too rather than leave a task polling Redis.
+                waiting = asyncio.ensure_future(self._await_other_pods(theirs, results)) if theirs else None
+                try:
+                    f1, ms1 = await self._run_local(mine, results)
+                except BaseException:
+                    if waiting is not None:
+                        waiting.cancel()
+                    raise
+                waited = await waiting if waiting is not None else []
+                failed += f1
+                inference_ms += ms1
+                if waited:                                # the other pod failed or was too slow
+                    f2, ms2 = await self._run_local(waited, results)
+                    failed += f2
+                    inference_ms += ms2
             except BaseException as exc:        # make sure waiters never hang
-                for _, fut in to_run:
+                for _, fut in owned:
                     _fail_single_flight(fut, exc)
                 raise
             finally:
-                for cp, _ in to_run:
-                    self._pending.pop(cp.carpark_id, None)
+                if self.shared is not None and claimed:
+                    # Publishing a count already released its lock. Free the rest (a failed photo
+                    # or inference) at once, so other pods stop waiting for a result that will not
+                    # come. Done before the local entries are removed, so no request on this pod
+                    # can take a lock in between that this would then delete.
+                    done_ids = {cp.carpark_id for cp in results}
+                    await self.shared.release([c for c in claimed if c not in done_ids])
+                for cp, fut in owned:
+                    if self._pending.get(cp.carpark_id) is fut:
+                        del self._pending[cp.carpark_id]
 
         for cp, fut in to_wait:
             try:
@@ -179,6 +199,80 @@ class ParkingService:
                 failed += 1
         return results, failed, inference_ms
 
+    async def _await_other_pods(self, theirs: list[tuple[CarPark, asyncio.Future]],
+                                results: dict[CarPark, DetectionResult]) -> list[tuple[CarPark, asyncio.Future]]:
+        """Wait for counts another pod is detecting; return the ones that did not arrive."""
+        if not theirs:
+            return []
+        found = await self.shared.wait_for([cp.carpark_id for cp, _ in theirs])
+        missing = []
+        for cp, fut in theirs:
+            if cp.carpark_id in found:
+                det, left = found[cp.carpark_id]
+                self._adopt(cp, det, left)
+                results[cp] = det
+                if not fut.done():
+                    fut.set_result(det)
+            else:
+                missing.append((cp, fut))
+        return missing
+
+    async def _run_local(self, to_run: list[tuple[CarPark, asyncio.Future]],
+                         results: dict[CarPark, DetectionResult]) -> tuple[int, float]:
+        """Photograph, decode and detect ``to_run`` on this pod, under one admission slot."""
+        failed = 0
+        inference_ms = 0.0
+        if not to_run:
+            return failed, inference_ms
+        with self._admission() as hold:
+            photos = await asyncio.gather(
+                *(self.camera.take_photo(cp) for cp, _ in to_run), return_exceptions=True)
+            ok: list[tuple[CarPark, asyncio.Future, Photo]] = []
+            for (cp, fut), photo in zip(to_run, photos, strict=True):
+                if isinstance(photo, Exception):
+                    failed += 1
+                    log.warning("photo failed", extra={"data": {"carpark_id": cp.carpark_id, "error": str(photo)}})
+                    _fail_single_flight(fut, photo)
+                else:
+                    ok.append((cp, fut, photo))
+            if ok:
+                # return_exceptions: a single corrupt frame used to fail the whole
+                # gather, so one bad camera lost every car park in the batch.
+                decoded = await asyncio.gather(
+                    *(asyncio.to_thread(_decode, p.data) for _, _, p in ok),
+                    return_exceptions=True)
+                usable, images = [], []
+                for (cp, fut, photo), img in zip(ok, decoded, strict=True):
+                    if isinstance(img, Exception):
+                        failed += 1
+                        log.warning("decode failed", extra={"data": {"carpark_id": cp.carpark_id,
+                                                                    "error": str(img)}})
+                        _fail_single_flight(fut, img)
+                    else:
+                        usable.append((cp, fut, photo))
+                        images.append(img)
+                ok = usable
+            if ok:
+                # With a shared cache, draw the picture in the same pass and publish it with the count,
+                # so every shared count comes with the picture of its own frame. Measured locally with
+                # three replicas: without this, pods that had a count but not its frame took new
+                # photos to draw it, and annotate stayed 195 of 284 inferences.
+                draw = self.shared is not None and self.shared.available
+                dets = await self.detector.predict_batch(images, annotate=draw, hold=hold)
+                for (cp, fut, photo), det in zip(ok, dets, strict=True):
+                    inference_ms += det.inference_ms
+                    self._store(cp, det, photo.data)
+                    if det.annotated_jpeg_b64:
+                        self.annotation_cache.set(cp.carpark_id, det)
+                    results[cp] = det
+                    # A waiter that timed out may already have finished this future.
+                    if not fut.done():
+                        fut.set_result(det)
+                if self.shared is not None:
+                    await asyncio.gather(*(self._publish(cp.carpark_id, det)
+                                           for (cp, _, _), det in zip(ok, dets, strict=True)))
+        return failed, inference_ms
+
     # ------------------------------------------------------------------ annotate-carpark
     async def annotate(self, carpark_id: str) -> AnnotateOutcome:
         cp = self.registry.get(carpark_id)
@@ -186,6 +280,15 @@ class ParkingService:
             raise CarParkNotFound(carpark_id)
         if (hit := self.annotation_cache.get(carpark_id)) is not None:
             return AnnotateOutcome(cp, hit, cached=True)
+        # Another pod may have drawn the current count's frame already. Only asked when this pod has
+        # no frame of its own: one it has is the frame behind its own count, and it draws that one.
+        if (self.shared is not None and self.frame_cache.get(carpark_id) is None
+                and (found := await self.shared.get_annotated(carpark_id)) is not None):
+            det, left = found
+            self._adopt(cp, DetectionResult(det.available_spaces, det.occupied_spaces,
+                                             det.confidence_score, 0.0), left)
+            self.annotation_cache.set(carpark_id, det, ttl=left)
+            return AnnotateOutcome(cp, det, cached=True)
         # Draw on the frame behind the current count when there is one, so the image and the
         # ranking agree. Only a car park with no fresh count gets a new photo.
         frame = self.frame_cache.get(carpark_id)
@@ -193,8 +296,13 @@ class ParkingService:
             data = frame if frame is not None else (await self.camera.take_photo(cp)).data  # may raise CameraError
             image = await asyncio.to_thread(_decode, data)
             det = (await self.detector.predict_batch([image], annotate=True, hold=hold))[0]
+            self.annotate_inferences += 1
         if frame is None:
             self._store(cp, det, data)
+            if self.shared is not None:
+                await self._publish(carpark_id, det)                  # the count and its picture
+        elif self.shared is not None and (fid := self._published_frame.get(carpark_id)) is not None:
+            await self.shared.put_image(carpark_id, fid, det.annotated_jpeg_b64)
         # A detection that finished while this one ran has a newer frame; do not pin an
         # annotation of the older one in front of it.
         if frame is None or self.frame_cache.get(carpark_id) is frame:
@@ -244,6 +352,23 @@ class ParkingService:
         self.annotation_cache.discard(cp.carpark_id)    # it showed the previous frame
         self.registry.update_status(cp.carpark_id, det.available_spaces, det.occupied_spaces, det.confidence_score)
 
+    async def _publish(self, carpark_id: str, det: DetectionResult) -> None:
+        frame = await self.shared.put(carpark_id, det)
+        if frame is not None:
+            self._published_frame[carpark_id] = frame
+        else:
+            self._published_frame.pop(carpark_id, None)
+
+    def _adopt(self, cp: CarPark, det: DetectionResult, seconds_left: float) -> None:
+        """Take a count another pod detected. It is cached here only for what is left of its shared
+        lifetime, and this pod's frame and annotation of the car park are dropped: they show a
+        different moment, and /api/annotate-carpark must not draw an old frame next to a new count."""
+        self.detection_cache.set(cp.carpark_id, det, ttl=seconds_left)
+        self._published_frame.pop(cp.carpark_id, None)
+        self.frame_cache.discard(cp.carpark_id)
+        self.annotation_cache.discard(cp.carpark_id)
+        self.registry.update_status(cp.carpark_id, det.available_spaces, det.occupied_spaces, det.confidence_score)
+
     def stats(self) -> dict:
         return {
             "detector": self.detector.stats(),
@@ -253,6 +378,8 @@ class ParkingService:
             "pending_single_flight": len(self._pending),
             "admitted": self._admitted,
             "requests_shed": self.shed_count,
+            "annotate_inferences": self.annotate_inferences,
+            "shared_cache": self.shared.stats() if self.shared is not None else {"enabled": False},
         }
 
 

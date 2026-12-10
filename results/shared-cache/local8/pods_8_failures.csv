@@ -1,0 +1,5 @@
+Method,Name,Error,Occurrences
+GET,/api/find-carparks,CatchResponseError('HTTP 502'),255
+GET,/api/annotate-carpark,CatchResponseError('HTTP 503'),9382
+GET,/api/annotate-carpark,CatchResponseError('HTTP 502'),9
+GET,/api/find-carparks,CatchResponseError('HTTP 503'),9481

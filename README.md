@@ -40,6 +40,7 @@ answering hundreds of users at once depends on caching, load shedding, autoscali
 - Inference from 1019.9 to 471.1 ms per image, after finding that ultralytics silently reset the torch thread count.
 - Load-tested from inside the cluster: 200 to 1,000 users for 1 to 8 pods, with a validator that rejects unsound result sets.
 - Pod restarts under overload traced to the liveness probe and fixed by changing only the probe, confirmed by a controlled rerun.
+- An optional Redis cache shared across pods: detector work per request down 2.5 to 3x, and four pods from 600 to 1,300 users against a baseline on the same cluster.
 
 <p align="center">
   <img src="docs/images/detection.jpg" width="85%" alt="A car park seen from above, each bay boxed and labelled empty or occupied with a confidence score">
@@ -144,11 +145,17 @@ What it found, with the evidence and the criteria in [docs/EXPERIMENTS.md](docs/
   ignored, because it named its class with a field that needs an IngressClass the cluster did not have. Fixed, it spread requests
   across three pods within 12% of each other, against up to 78% behind the layer-4 Service, but delivered about a
   fifth less throughput, because each user's requests now land on pods whose per-user cache has not seen them.
-  The deployment stays on layer 4 until the caches are shared.
+  The deployment stays on layer 4; it has not been re-measured with the shared cache below.
+- **A cache shared across pods raised capacity.** Without it every pod ran the detector on every car park. With an
+  optional Redis tier, one pod detects a car park for rankings and the others read its result, and detector work per
+  request fell 2.5 to 3 times. Annotated pictures do not take that lock yet and were most of the work left. Against a baseline run on the same cluster, four pods went from 600 to 1,300 users. Eight pods went
+  from 1,000 to 1,600 by the usual rule, or 1,200 counting a step that missed by 0.03 points. Redis stayed under 5% of
+  its CPU. That four-pod baseline carried 600 users where the published run carried 700, so each comparison is
+  within one cluster.
 
 The mistakes I made and corrected along the way, including a validator that rejected two runs for the wrong reason, are
 in [docs/POSTMORTEMS.md](docs/POSTMORTEMS.md). [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) also covers the duplicated detector work
-across pods and why ONNX Runtime and OpenVINO were not faster than PyTorch. Raw results are in `results/`.
+across pods, the shared cache that removes it, and why ONNX Runtime and OpenVINO were not faster than PyTorch. Raw results are in `results/`.
 
 ## Run it in two minutes
 
@@ -210,9 +217,10 @@ answers 404; `/readyz` works.
   other car parks (ACPDS and CNR-EXT, 20,836 spaces) only 1 to 2% of the spaces were matched to a predicted box, and the service would have reported
   0.2 to 1.0 free spaces per image where there were 16 to 20 ([EVALUATION.md](docs/EVALUATION.md)). Its counts should be relied on
   only for its training cameras, and a new site should be expected to need its own labelled images and retraining.
-- **Capacity per pod trends down as pods are added, though not at every step.** Caches and the request log are per pod, so every pod runs the
-  detector on the same car parks. A shared store such as Redis would remove the duplicated work; it was left out to
-  stay within the budget, and it has not been tested.
+- **The shared cache is optional and not in the default deployment.** Without it, caches are per pod, every pod runs the
+  detector on the same car parks, and capacity per pod trends down as pods are added. With it (`SMARTPARK_REDIS_URL`
+  and `k8s/experiments/redis.yaml`), the gain was measured once per configuration, with one Redis pod and no
+  replica. Losing Redis was tested only on a laptop, where the pods fell back to their own caches and no request failed.
 - **The cameras are simulated inside each pod.** Under overload a pod cannot answer its own camera in time and
   returns 502s, a failure that real cameras elsewhere would not cause.
 - **Capacities are for one load shape.** Each was measured once, with load rising by 50 to 200 users every two
