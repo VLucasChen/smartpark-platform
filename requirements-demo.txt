@@ -6,6 +6,8 @@ uvicorn[standard]==0.53.0
 pydantic==2.13.5
 pydantic-settings==2.15.0
 httpx==0.28.1
+# Client for the optional shared detection cache (SMARTPARK_REDIS_URL). Imported only when it is set.
+redis==8.2.0
 pillow==13.0.0
 matplotlib==3.11.2
 numpy==2.5.5

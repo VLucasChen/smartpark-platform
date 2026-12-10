@@ -5,5 +5,7 @@ pytest==9.0.3
 # Required by pytest.ini (asyncio_mode = auto) for the async service-layer tests.
 pytest-asyncio==1.5.0
 pyyaml==6.0.4
+# In-memory Redis for the shared-cache tests; [lua] runs the script that releases a lock.
+fakeredis[lua]==2.41.0
 locust==2.42.6
 ruff==0.17.6

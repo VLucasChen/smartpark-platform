@@ -1,0 +1,16 @@
+NAME                               READY   STATUS    RESTARTS      AGE   IP          NODE                                          NOMINATED NODE   READINESS GATES
+locust-master                      1/1     Running   0             30m   10.0.4.6    gke-smartpark-sc-loadgen-cf8ef5d3-mpn2        <none>           <none>
+locust-worker-6bf645795f-6xvk7     1/1     Running   4 (39s ago)   65m   10.0.4.3    gke-smartpark-sc-loadgen-cf8ef5d3-mpn2        <none>           <none>
+locust-worker-6bf645795f-fkcn7     1/1     Running   4 (39s ago)   65m   10.0.5.5    gke-smartpark-sc-loadgen-cf8ef5d3-84j1        <none>           <none>
+locust-worker-6bf645795f-mjfnm     1/1     Running   4 (39s ago)   65m   10.0.5.4    gke-smartpark-sc-loadgen-cf8ef5d3-84j1        <none>           <none>
+locust-worker-6bf645795f-pbc9d     1/1     Running   4 (39s ago)   65m   10.0.4.4    gke-smartpark-sc-loadgen-cf8ef5d3-mpn2        <none>           <none>
+locust-worker-6bf645795f-x75lj     1/1     Running   4 (39s ago)   65m   10.0.5.3    gke-smartpark-sc-loadgen-cf8ef5d3-84j1        <none>           <none>
+smartpark-api-cb8c4b695-688cn      1/1     Running   0             31m   10.0.1.14   gke-smartpark-sc-default-pool-9fd19a85-5hcz   <none>           <none>
+smartpark-api-cb8c4b695-bm96j      1/1     Running   0             36m   10.0.3.9    gke-smartpark-sc-default-pool-9fd19a85-68kz   <none>           <none>
+smartpark-api-cb8c4b695-cftbl      1/1     Running   0             33m   10.0.1.13   gke-smartpark-sc-default-pool-9fd19a85-5hcz   <none>           <none>
+smartpark-api-cb8c4b695-l8zr8      1/1     Running   0             35m   10.0.0.19   gke-smartpark-sc-default-pool-9fd19a85-bl9w   <none>           <none>
+smartpark-api-cb8c4b695-mzgnv      1/1     Running   0             33m   10.0.3.10   gke-smartpark-sc-default-pool-9fd19a85-68kz   <none>           <none>
+smartpark-api-cb8c4b695-tw674      1/1     Running   0             34m   10.0.1.12   gke-smartpark-sc-default-pool-9fd19a85-5hcz   <none>           <none>
+smartpark-api-cb8c4b695-wc4cp      1/1     Running   0             36m   10.0.2.12   gke-smartpark-sc-default-pool-9fd19a85-ltqm   <none>           <none>
+smartpark-api-cb8c4b695-xm8wr      1/1     Running   0             32m   10.0.0.20   gke-smartpark-sc-default-pool-9fd19a85-bl9w   <none>           <none>
+smartpark-redis-59c46757b7-zr4nq   1/1     Running   0             65m   10.0.2.7    gke-smartpark-sc-default-pool-9fd19a85-ltqm   <none>           <none>

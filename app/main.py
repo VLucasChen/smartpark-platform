@@ -30,6 +30,7 @@ from app.services.detector import build_detector
 from app.services.parking import ParkingService
 from app.services.registry import CarParkRegistry
 from app.services.request_log import RequestLog
+from app.services.shared_cache import build_shared_cache
 
 log = logging.getLogger("smartpark.main")
 STATIC_DIR = Path(__file__).parent / "static"
@@ -87,7 +88,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         log.info("loading detector", extra={"data": {"backend": settings.detector_backend}})
         detector = await asyncio.to_thread(build_detector, settings)   # don't block the loop while torch loads
         await asyncio.to_thread(detector.warmup)
-        app.state.parking = ParkingService(settings, app.state.registry, app.state.camera, detector)
+        shared = build_shared_cache(settings)
+        app.state.parking = ParkingService(settings, app.state.registry, app.state.camera, detector, shared)
         app.state.dashboard = DashboardRenderer(app.state.registry, app.state.request_log,
                                                 settings.dashboard_window_seconds, settings.active_window_seconds)
         app.state.ready = True
@@ -98,6 +100,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             app.state.ready = False
             detector.close()
             await app.state.camera.aclose()
+            if shared is not None:
+                await shared.aclose()
             log.info("shutdown complete")
 
     app = FastAPI(title="SmartPark API", version=__version__, lifespan=lifespan,

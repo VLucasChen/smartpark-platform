@@ -1,0 +1,18 @@
+==> local
+/pod-1 restarts=0 oom=false
+/pod-2 restarts=0 oom=false
+/pod-3 restarts=0 oom=false
+==> shared
+/pod-1 restarts=0 oom=false
+/pod-2 restarts=0 oom=false
+/pod-3 restarts=0 oom=false
+==> outage
+    redis stopped at 100 s
+    redis started at 200 s
+/pod-1 restarts=0 oom=false
+/pod-2 restarts=0 oom=false
+/pod-3 restarts=0 oom=false
+run       images  annotate  ranking            per pod  requests  failed   req/s  avg ms  shared cache
+local        599       299      300    [200, 200, 199]      8845       0   29.59      14  off
+shared       108         9       99       [47, 27, 34]      8860       0   29.65      10  hits=92 locks_won=99 locks_lost=98 waited_hits=98 wait_gave_up=0 errors=0
+outage       299       122      177      [111, 93, 95]      8866       0   29.67      10  hits=92 locks_won=58 locks_lost=29 waited_hits=29 wait_gave_up=0 errors=8

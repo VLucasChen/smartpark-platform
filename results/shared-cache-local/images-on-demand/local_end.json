@@ -1,0 +1,47 @@
+{
+ "pod-1": {
+  "images": 199,
+  "annotate_images": 98,
+  "detection_cache": {
+   "entries": 20,
+   "hits": 15851,
+   "misses": 185,
+   "hit_rate": 0.988,
+   "ttl_seconds": 60.0
+  },
+  "shed": 0,
+  "shared_cache": {
+   "enabled": false
+  }
+ },
+ "pod-2": {
+  "images": 201,
+  "annotate_images": 100,
+  "detection_cache": {
+   "entries": 20,
+   "hits": 13707,
+   "misses": 195,
+   "hit_rate": 0.986,
+   "ttl_seconds": 60.0
+  },
+  "shed": 0,
+  "shared_cache": {
+   "enabled": false
+  }
+ },
+ "pod-3": {
+  "images": 201,
+  "annotate_images": 100,
+  "detection_cache": {
+   "entries": 20,
+   "hits": 15203,
+   "misses": 261,
+   "hit_rate": 0.983,
+   "ttl_seconds": 60.0
+  },
+  "shed": 0,
+  "shared_cache": {
+   "enabled": false
+  }
+ }
+}

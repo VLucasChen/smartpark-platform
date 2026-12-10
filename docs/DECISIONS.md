@@ -239,8 +239,8 @@ is the most transferable finding in the project.
 | Chain | Counts cannot be summed, because a user who reached two pods would be counted twice; the **sets** of uuids can be merged. Discovery has to work without a shared store (cost) and without the Kubernetes API (permissions), which a headless Service provides: no cluster IP, so its DNS name answers with one address per ready pod |
 | Measured, three replicas, 30 distinct users | the pods' own views were **14, 8 and 8**; the platform query returned **30** with `pods_counted: 3`, `pods_unreachable: 0`. The replica that answered had itself seen only 14. No user reached two pods in this run, so 14 + 8 + 8 happens to equal the union: it shows that one pod undercounts, not that adding is wrong |
 | Also measured | two app instances in a test: alice reaches both, bob only the second. Local answers are 1 and 2, adding gives 3, the merged answer is 2. The overlap is what makes summing wrong, and the test fixes it |
-| Why not Redis | It answers this and the cache-sharing question too, but it is another service to run and pay for. The fan-out costs one HTTP call per replica per operator query, which is an operator-rate endpoint, not a user-rate one |
-| Honest limit | A peer that does not answer inside 1.5 s is excluded and counted in `pods_unreachable`, so the number is a floor whenever that is non-zero. The caches and the dashboard are still per pod |
+| Why not Redis | It could answer this too, but the fan-out costs one HTTP call per replica per operator query, which is an operator-rate endpoint, not a user-rate one, and it needs no other service. Redis was later added for the detector's results, where the duplicated work is per request ([EXPERIMENTS.md](EXPERIMENTS.md), section 6); this query still uses the fan-out |
+| Honest limit | A peer that does not answer inside 1.5 s is excluded and counted in `pods_unreachable`, so the number is a floor whenever that is non-zero. The dashboard and the per-user cache are still per pod; detection results can be shared through Redis |
 
 
 

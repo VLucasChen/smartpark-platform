@@ -1,0 +1,4 @@
+smartpark-api-5b4fcf97d6-nkkcj restarts=0 last= exit=
+smartpark-api-5b4fcf97d6-tqggb restarts=0 last= exit=
+smartpark-api-5b4fcf97d6-wg7lj restarts=0 last= exit=
+smartpark-api-5b4fcf97d6-z8cvn restarts=0 last= exit=

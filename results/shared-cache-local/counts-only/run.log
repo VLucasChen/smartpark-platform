@@ -1,0 +1,84 @@
+==> local
+Unable to find image 'nginx:1.29-alpine' locally
+1.29-alpine: Pulling from library/nginx
+d17f077ada11: Pulling fs layer
+662c8d6f6620: Pulling fs layer
+a89d14ef5abe: Pulling fs layer
+10cbc192f783: Pulling fs layer
+634f1d1ce0f7: Pulling fs layer
+83fbf849ee89: Pulling fs layer
+a96b658a00fe: Pulling fs layer
+910c2a6cad6d: Pulling fs layer
+a89d14ef5abe: Download complete
+10cbc192f783: Download complete
+d17f077ada11: Download complete
+a96b658a00fe: Download complete
+910c2a6cad6d: Download complete
+83fbf849ee89: Download complete
+634f1d1ce0f7: Download complete
+d17f077ada11: Pull complete
+a89d14ef5abe: Pull complete
+10cbc192f783: Pull complete
+a96b658a00fe: Pull complete
+910c2a6cad6d: Pull complete
+83fbf849ee89: Pull complete
+634f1d1ce0f7: Pull complete
+6fe7ecffd0b2: Download complete
+59993c59bb89: Download complete
+662c8d6f6620: Download complete
+662c8d6f6620: Pull complete
+Digest: sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
+Status: Downloaded newer image for nginx:1.29-alpine
+/pod-1 restarts=0 oom=false
+    pod-1 ERROR lines: 0
+/pod-2 restarts=0 oom=false
+    pod-2 ERROR lines: 0
+/pod-3 restarts=0 oom=false
+    pod-3 ERROR lines: 0
+Unable to find image 'redis:8.2-alpine' locally
+8.2-alpine: Pulling from library/redis
+fea5b91588ca: Pulling fs layer
+bbe6f490c03c: Pulling fs layer
+f24345a817fd: Pulling fs layer
+4f4fb700ef54: Pulling fs layer
+9b41b7460d7f: Pulling fs layer
+027d37a1a7b9: Pulling fs layer
+dfb22a0d4d87: Pulling fs layer
+4f4fb700ef54: Already exists
+bbe6f490c03c: Download complete
+f24345a817fd: Download complete
+027d37a1a7b9: Download complete
+9b41b7460d7f: Download complete
+fea5b91588ca: Download complete
+9b41b7460d7f: Pull complete
+fea5b91588ca: Pull complete
+027d37a1a7b9: Pull complete
+8ad594e6f835: Download complete
+bd692be6ec39: Download complete
+dfb22a0d4d87: Download complete
+4f4fb700ef54: Pull complete
+bbe6f490c03c: Pull complete
+f24345a817fd: Pull complete
+dfb22a0d4d87: Pull complete
+Digest: sha256:949b65ae063b8ba9d0c869e732a3722a474dcda11718d4affaeb7a325b83a3d7
+Status: Downloaded newer image for redis:8.2-alpine
+==> shared
+/pod-1 restarts=0 oom=false
+    pod-1 ERROR lines: 0
+/pod-2 restarts=0 oom=false
+    pod-2 ERROR lines: 0
+/pod-3 restarts=0 oom=false
+    pod-3 ERROR lines: 0
+==> outage
+    redis stopped at 100 s
+    redis started at 200 s
+/pod-1 restarts=0 oom=false
+    pod-1 ERROR lines: 1
+/pod-2 restarts=0 oom=false
+    pod-2 ERROR lines: 1
+/pod-3 restarts=0 oom=false
+    pod-3 ERROR lines: 1
+run       images  annotate  ranking            per pod  requests  failed   req/s  avg ms  shared cache
+local        600       300      300    [201, 199, 200]      8878       0   29.65      20  off
+shared       311       282       29     [92, 104, 115]      8875       0   29.65      13  hits=244 locks_won=29 locks_lost=40 waited_hits=40 wait_gave_up=0 errors=0
+outage       438       296      142    [141, 147, 150]      8858       0   29.56      31  hits=142 locks_won=45 locks_lost=32 waited_hits=32 wait_gave_up=0 errors=37

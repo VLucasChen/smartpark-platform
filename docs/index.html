@@ -145,8 +145,8 @@
           <p>From a laptop one pod held the service level at 141 req/s. Generated in the cluster it held it at 86 req/s.</p></div>
         <div class="card"><h3>Pods restarted under overload</h3>
           <p>A controlled rerun kept the evidence: the liveness probe killed two of four saturated pods. With a longer probe window the same load restarted none, at four pods or eight.</p></div>
-        <div class="card"><h3>Each pod repeats detector work</h3>
-          <p>A pod ran the detector on about as many images alone as in a group of four: roughly 40% to 65% of its CPU. That fits per-pod caches; it was not isolated.</p></div>
+        <div class="card"><h3>A shared cache cut repeated detector work</h3>
+          <p>Each pod used to detect every car park itself. With an optional Redis tier, detector work per request fell 2.5 to 3 times, and four pods went from 600 to 1,300 users against a baseline on the same cluster.</p></div>
       </div>
       <p class="note"><b>Capacity in the cluster:</b> 200, 300, 700 and 1,000 users for one, two, four and eight pods, so a pod
         carries 125 to 200 users, and less when load arrives faster. ONNX Runtime and OpenVINO were not faster than PyTorch on
@@ -167,15 +167,16 @@
             <li>The cause of the restarts under overload, confirmed from the cluster's events and removed by a longer liveness probe</li>
             <li>Infrastructure as code: the test clusters were created and destroyed with Terraform</li>
             <li>The layer-7 Ingress, which GKE had silently ignored: fixed, healthy on every pod, and load-tested against layer 4</li>
+            <li>The shared cache's effect on GKE, A/B on four and eight pods, and that losing Redis costs no requests, in a laptop check</li>
           </ul>
         </div>
         <div class="card">
           <h3>Not yet</h3>
           <ul>
-            <li>Whether a shared cache helps: capacity per pod trends down as pods are added, and about half a pod's CPU repeats its neighbours' work</li>
+            <li>The shared cache in the default deployment: annotated pictures do not take its lock yet, and it was measured once per configuration, with one Redis pod and no replica, and never with Redis taken away under load on GKE</li>
             <li>Capacity under other load shapes: each figure was measured once, with load rising by 50 to 200 users every two minutes</li>
             <li>A detector that works on new car parks: on two labelled datasets of car parks it has not seen, the supplied model found 1 to 2% of spaces (<a href="https://github.com/VLucasChen/smartpark-platform/blob/main/docs/EVALUATION.md">evaluation</a>)</li>
-            <li>Layer-7 balancing in production: the Ingress now works and spreads requests evenly, but costs about a fifth of the throughput until caches are shared</li>
+            <li>Layer-7 balancing in production: the Ingress now works and spreads requests evenly, but cost about a fifth of the throughput with per-pod caches, and has not been measured with the shared cache</li>
           </ul>
         </div>
       </div>

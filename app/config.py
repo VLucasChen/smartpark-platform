@@ -112,6 +112,23 @@ class Settings(BaseSettings):
     # 0 disables the behaviour (use when an L7 load balancer is in front).
     max_requests_per_connection: int = Field(0, ge=0)
 
+    # --- shared detection cache (optional) ---
+    # Empty: every pod keeps its own caches only, as in all the measurements before this setting
+    # existed. Set (e.g. "redis://smartpark-redis:6379/0"): counts are shared through Redis, so each car
+    # park is detected about once per TTL across all pods instead of once per pod. See
+    # app/services/shared_cache.py. Redis is never required: if it is unreachable, pods fall back
+    # to their own caches.
+    redis_url: str = ""
+    # Every Redis call is bounded by this. A healthy Redis answers in about a millisecond; a call
+    # that takes longer is treated as Redis being down, so a slow Redis cannot slow requests down.
+    redis_timeout_seconds: float = Field(0.25, gt=0)
+    # How long one pod may hold the right to detect a car park. Longer than a batch takes under
+    # load, so a slow owner keeps it; short enough that a pod that died holding it costs at most
+    # this long.
+    shared_lock_seconds: float = Field(20.0, gt=0)
+    # How long a pod waits for another pod's count before detecting the car park itself.
+    shared_wait_seconds: float = Field(15.0, ge=0)
+
     # --- ops ---
     request_log_size: int = 20000
     active_window_seconds: int = 30

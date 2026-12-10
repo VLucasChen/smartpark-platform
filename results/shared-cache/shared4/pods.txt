@@ -1,0 +1,12 @@
+NAME                               READY   STATUS    RESTARTS     AGE   IP            NODE                                          NOMINATED NODE   READINESS GATES
+locust-master                      1/1     Running   0            32m   10.104.4.6    gke-smartpark-sc-loadgen-38221bfb-7n94        <none>           <none>
+locust-worker-6bf645795f-59fqc     1/1     Running   3 (6s ago)   58m   10.104.4.4    gke-smartpark-sc-loadgen-38221bfb-7n94        <none>           <none>
+locust-worker-6bf645795f-cq7cx     1/1     Running   3 (5s ago)   58m   10.104.3.3    gke-smartpark-sc-loadgen-38221bfb-gxb9        <none>           <none>
+locust-worker-6bf645795f-pzg4c     1/1     Running   3 (6s ago)   58m   10.104.4.3    gke-smartpark-sc-loadgen-38221bfb-7n94        <none>           <none>
+locust-worker-6bf645795f-vklz7     1/1     Running   3 (5s ago)   58m   10.104.3.5    gke-smartpark-sc-loadgen-38221bfb-gxb9        <none>           <none>
+locust-worker-6bf645795f-w7wsz     1/1     Running   3 (5s ago)   58m   10.104.3.4    gke-smartpark-sc-loadgen-38221bfb-gxb9        <none>           <none>
+smartpark-api-5b4fcf97d6-nkkcj     1/1     Running   0            34m   10.104.0.11   gke-smartpark-sc-default-pool-22189d0f-sskz   <none>           <none>
+smartpark-api-5b4fcf97d6-tqggb     1/1     Running   0            33m   10.104.1.10   gke-smartpark-sc-default-pool-22189d0f-zrdp   <none>           <none>
+smartpark-api-5b4fcf97d6-wg7lj     1/1     Running   0            34m   10.104.2.19   gke-smartpark-sc-default-pool-22189d0f-n1b2   <none>           <none>
+smartpark-api-5b4fcf97d6-z8cvn     1/1     Running   0            35m   10.104.2.18   gke-smartpark-sc-default-pool-22189d0f-n1b2   <none>           <none>
+smartpark-redis-59c46757b7-rt69g   1/1     Running   0            58m   10.104.1.6    gke-smartpark-sc-default-pool-22189d0f-zrdp   <none>           <none>

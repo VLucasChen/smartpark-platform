@@ -1,0 +1,4 @@
+smartpark-api-7db588f8db-75pgm restarts=0 last= exit=
+smartpark-api-7db588f8db-95ftw restarts=0 last= exit=
+smartpark-api-7db588f8db-pxxx8 restarts=0 last= exit=
+smartpark-api-7db588f8db-ww6sv restarts=0 last= exit=
