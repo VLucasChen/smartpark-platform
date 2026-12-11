@@ -108,16 +108,17 @@ counter, the images run for `/api/annotate-carpark`.
 
 - **Detection per request fell 2.5 to 3 times, unevenly.** For rankings it fell 3.4 to 4.9 times: one pod takes
   the lock and detects, and the others wait for its result. For pictures it fell only 2.3 to 2.6 times, and
-  pictures became 80% to 84% of the remaining work. That is a gap in the design, not noise: `annotate` reads a
-  picture from Redis but takes no lock, so when the picture is not there for it (for example because it expired,
-  its upload failed, or the pod is in a Redis back-off), each pod that is asked draws its own. Which of these
+  pictures became 80% to 84% of the remaining work. That is a gap in the design, not noise: `annotate` read a
+  picture from Redis but took no lock, so when the picture was not there for it (for example because it expired,
+  its upload failed, or the pod was in a Redis back-off), each pod that was asked drew its own, and so did each
+  concurrent request on one pod. Which of these
   dominated was not measured. The laptop check, at much lighter load,
-  ran only 9 picture images and did not show it. The fix, the same lock for pictures, has not been built or
-  measured. The shared runs did more work in total only because they carried two to three times the requests.
+  ran only 9 picture images and did not show it. The fix, the same lock for pictures with single-flight on each pod,
+  was added after these runs (`annotate` in `app/services/parking.py`) and measured in [`../annotate-lock/`](../annotate-lock/). The shared runs did more work in total only because they carried two to three times the requests.
 - **Redis was nowhere near a limit.** Under 5% of its CPU limit and about 6% of its memory cap, with nothing
   evicted.
 - **The Redis failures point at the pods, not Redis.** A pod logs a warning when a failure starts its 5 s
-  back-off, and further failures inside it are only counted. Every logged one (46 and 79) is a 250 ms client
+  back-off, and further failures inside it are only counted. Every one in the saved logs (46 and 79) is a 250 ms client
   timeout (`network:TimeoutError`, mostly on `get_annotated`), at loads where the pods were at their 1 vCPU limit
   and Redis was below 5% of its own. The likely reading is that a pod whose event loop is busy with inference
   cannot read Redis's reply in time; this was not isolated. During the back-off a pod uses its own caches, which
@@ -140,10 +141,14 @@ introduced. The shared runs reached it more often because they were driven much 
 which step each failure came from, so how many fell inside the capacity steps is not known; the failure rate of
 those steps, all failures included, is in the tables above.
 
-The pods also logged `peer unreachable` warnings: 4,797 in `shared4`, 8,152 in `local8` and 18,696 in `shared8`.
+The saved logs also hold `peer unreachable` warnings: 4,797 in `shared4`, 8,152 in `local8` and 18,696 in `shared8`.
 These come from the active-users query, which asks every pod and gives up after 1.5 s. `shared8` also logged 104
 `peer discovery failed`, a DNS lookup failing under the same load. Both are about the operator query, not the
 cache. No pod restarted in any run (`restarts.txt`).
+
+The saved logs (`warnings_*.log`, from `kubectl logs` at the end of each run) are not complete: older lines had
+been rotated away, and they reach back only the last four to five minutes of the three runs with warnings. All
+the log counts above are counts in those files, not totals for the run.
 
 ## Limits
 

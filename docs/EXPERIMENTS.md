@@ -1,10 +1,11 @@
 # Experiments after the first benchmark
 
 The first benchmark ([DECISIONS.md](DECISIONS.md#what-the-first-laptop-generated-run-measured)) left three questions open, and testing them raised
-three more. This page records how each was tested and what came out, including where the answer is "not
+five more. This page records how each was tested and what came out, including where the answer is "not
 established". The criteria were written before the runs. Raw data is in [`results/incluster/`](../results/incluster/),
-[`results/liveness/`](../results/liveness/), [`results/ingress/`](../results/ingress/) and
-[`results/shared-cache/`](../results/shared-cache/).
+[`results/liveness/`](../results/liveness/), [`results/ingress/`](../results/ingress/),
+[`results/shared-cache/`](../results/shared-cache/), [`results/annotate-lock/`](../results/annotate-lock/) and
+[`results/annotate-retry/`](../results/annotate-retry/).
 
 **Summary.** The in-cluster load changed the picture. One pod meets the service level up to about 200 users,
 not 330. The first in-cluster runs at two, four and eight pods started too high to find their capacity, and at
@@ -15,7 +16,10 @@ requests evenly but costs throughput while caches are per pod. Faster inference 
 target hardware. A pod spends about half its CPU on detector work that the other pods repeat. Sharing the
 detector's results through Redis (section 6) cut that work per request by 2.5 to 3 times. Measured against a
 baseline run on the same cluster, it raised four pods from 600 to 1,300 users and eight pods from 1,000 to 1,200
-or 1,600 users, depending on how one marginal step is read.
+or 1,600 users, depending on how one marginal step is read. Annotated pictures were then most of the detection
+left; once they took the same lock (section 7), eight pods carried at least 2,600 users, and a later run found
+their limit at 3,200 to 3,600 (section 8). Letting requests that shared a failed picture retry it cut picture
+failures by 43% (section 8).
 
 ## 1. What is the real capacity of 2, 4 and 8 pods?
 
@@ -259,8 +263,8 @@ results across pods.
 
 The design was checked on a laptop first, where it cut detection work 5.5 times and losing Redis cost no
 requests ([`results/shared-cache-local/`](../results/shared-cache-local/)). The two versions before it, and
-why they did not work, are kept there. 19 unit tests use an in-memory Redis
-(`tests/test_shared_cache.py`).
+why they did not work, are kept there. 19 unit tests, most of them against an in-memory Redis, covered this
+version (`tests/test_shared_cache.py`, which has 29 with sections 7 and 8).
 
 **Method.** `scripts/10_shared_cache.sh`, on GKE with the project's model, one Redis pod (500m CPU) and the
 in-cluster Locust of section 1. Two pairs:
@@ -290,11 +294,12 @@ new limit and its failures do not fail requests.
   Peak goodput rose 1.5 times at four pods and 1.66 times at eight.
 - **Does its job: for rankings, and only partly for pictures.** Detection work per request fell 2.5 to 3 times
   overall. For rankings it fell 3.4 to 4.9 times; for pictures, 2.3 to 2.6 times, and pictures became 80% to 84%
-  of what was left. `annotate` reads a picture from Redis but takes no lock, so when the picture is not there for
-  it, each pod that is asked draws its own. The laptop check, at much lighter load, did not show this. The same
-  lock for pictures is the next change; it has not been built or measured.
+  of what was left. `annotate` read a picture from Redis but took no lock, so when the picture was not there for
+  it, each pod that was asked drew its own, as did each concurrent request on one pod. The laptop check, at much
+  lighter load, did not show this. Pictures now take the same lock, with single-flight on each pod, measured
+  in section 7; the figures here are from before it.
 - **Redis is not the limit.** Under 5% of its CPU limit and 12 MiB of memory, nothing evicted. 306 and 937
-  Redis calls failed. The ones logged, the 46 and 79 that started a 5 s back-off, were all 250 ms client
+  Redis calls failed. The ones in the saved logs, the 46 and 79 that started a 5 s back-off, were all 250 ms client
   timeouts, at loads where the pods were at their CPU limit. During a back-off the pods detected for themselves,
   as designed.
 - **The baselines differ from the published run by up to a step.** `local8` matched the published 1,000 users.
@@ -305,6 +310,89 @@ new limit and its failures do not fail requests.
   shared runs, which were driven much harder; 264 in `local8`), and no pod restarted.
 - **Limits.** One run per configuration, one Redis pod with no replica, and losing Redis was tested only on the
   laptop. The layer-7 Ingress, which section 5 said would pay off once caches are shared, was not rerun.
+
+## 7. Does the lock on pictures raise capacity further?
+
+**Why it was open.** Section 6 found pictures (`/api/annotate-carpark`) reading Redis but taking no lock, and
+making up 80% to 84% of the detection left.
+
+**What was built.** `annotate` first joins a picture already being drawn on its own pod (single-flight). Failing
+that, it reads Redis, then takes the same per-car-park lock as rankings; a pod that loses the lock waits up to 15 s
+for the winner's picture and draws its own if the lock goes without one, the 15 s run out or Redis fails. A lock
+is released at once when the drawing fails or the request is shed. Seven unit tests cover it
+(`tests/test_shared_cache.py`); four of them fail on the code before it for what it did, and the other three test
+paths it did not have.
+
+**Method.** One cluster, as for section 6's eight-pod pair: eight pods with Redis, 400 to 3,000 users, twice, once
+on the image of section 6 (`v15`) and once on one with the lock (`v16`). Nothing else differs.
+
+**Criteria.** The same service level. The lock helps if it raises the highest step that meets it against the
+`v15` run on the same cluster, and does its job if picture detection per request falls.
+
+**Result** ([`results/annotate-lock/`](../results/annotate-lock/)).
+
+| | 8 pods, shared (`v15`) | 8 pods, shared, pictures locked (`v16`) |
+|---|---|---|
+| Highest step meeting the service level | 1,600 | **3,000, the top of the ramp** (2,800 missed at 1.11%) |
+| Peak goodput | 519 req/s | 725 req/s |
+| Detector images per 1,000 requests (estimate) | 10.8 | 3.7 |
+| Picture images per 1,000 picture requests (estimate) | 49.2 | 9.6 |
+| Pictures, share of those images | 83% | 47% |
+| 503s (shed), whole run | 10,678 | 0 |
+
+The detection figures are estimates: the pods' counters were sampled every 120 s, and samples missed under load
+or lost to restarts leave 84% and 88% of the requests covered, so each count is divided by the requests over its
+own window (the results README explains how).
+
+- **Helps: yes.** Every step to 2,600 passed, then 2,800 missed by 0.11 points and 3,000 passed: 1.6 times the
+  users up to the first failing step, at least about 1.9 times by the rule. 3,000 is a lower bound, because the
+  ramp ended there. The `v15` run repeated section 6's 1,600.
+- **Does its job: yes.** Picture detection per request fell about 5 times, most of it from requests on one pod
+  joining one drawing (10,079 joins, against 826 waits that ended in another pod's picture).
+- **A side effect.** A request that joins a drawing also gets its failure. Picture 502s per picture request were
+  about the same in the two runs (20.4 and 22.3 per 1,000), and how many of them single-flight added could not be
+  told from these runs. Section 8 measures a retry for them.
+- **Restarts.** Without the lock, seven of eight pods were restarted by their liveness probe at 2,800 to 3,000
+  users, past that run's capacity, with the relaxed probe of section 4; with it, none. Section 6's `v15` run
+  restarted none at the same load, so this is one observation.
+- **Limits.** One run each, eight pods only, and the ramp ended before the pods' limit.
+
+## 8. Should a request that joined a failed picture retry?
+
+**Why it was open.** Section 7's single-flight passed one camera failure on to every request waiting on it.
+
+**What was built.** A request that joined a drawing and got a camera error from it goes round once more, and
+those that fail together retry together, as one new drawing. A request retries once at most, and one that drew
+for itself does not retry. Three unit tests cover it and fail without it.
+
+**Method.** As section 7, on a new cluster: eight pods with Redis, 400 to 4,000 users, twice, on `v16` (section
+7's image) and on `v17` (with the retry). The ramp goes to 4,000 because `v16` had not reached its limit at 3,000.
+
+**Criteria.** It helps if picture 502s per picture request fall without the highest step meeting the service
+level falling.
+
+**Result** ([`results/annotate-retry/`](../results/annotate-retry/)).
+
+| | 8 pods, `v16` | 8 pods, `v17` (retry) |
+|---|---|---|
+| Picture 502s per 1,000 picture requests | 32.8 | **18.8** |
+| All failures, whole run | 0.63% | 0.37% |
+| Highest step meeting the service level | 3,600 (3,400 missed at 1.25%) | 3,800 |
+| Peak goodput | 861 req/s | 806 req/s |
+| Detector images per 1,000 requests (estimate) | 3.2 | 3.4 |
+| Picture latency, average / 95th percentile | 799 ms / 4.5 s | 1,019 ms / 6.2 s |
+
+- **Helps: yes, for failures.** Picture 502s per picture request fell 43%. Every step to 3,800 passed with the
+  retry, one to three steps more than without it, but that is within one run's noise and peak goodput did not
+  rise, so it is not claimed as capacity.
+- **It costs** slower pictures: a retried request waits for a second camera fetch, and the picture 95th
+  percentile rose from 4.5 to 6.2 s. It should also cost some detection, since a successful retry draws again,
+  but the difference (6% to 16% by the estimate) was no larger than the same estimate's change for rankings,
+  which the retry does not touch.
+- **`v16` reached its limit here**, at 3,200 users up to the first failing step and 3,600 by the rule, which fits
+  section 7's lower bound of 3,000.
+- **Limits.** One run each, eight pods only, and the camera failures are the simulated cameras' own; a real
+  camera that is down for longer would gain nothing from a retry.
 
 ## Cost
 
@@ -353,15 +441,25 @@ Cloud Scheduler deletion before any load ran. By the same method, scaling the ho
 Both finished well before their scheduled deletion, and the leftover check after each found nothing but the
 project's default service account.
 
+The run of section 7 took one cluster of six nodes on 11 December, made and deleted the same way, from 01:48 to
+03:27 UTC: about **AUD 2.9** by the same method, plus about four minutes of Cloud Build for the image. The run of
+section 8 took another six-node cluster, from 06:10 to 08:05 UTC: about **AUD 3.3**, plus about four minutes of
+Cloud Build. The leftover check after each found nothing but the project's default service account.
+
 ## What this changes
 
 - The first benchmark's table is a laptop measurement. Its one-pod row overstated capacity, and its
   two, four and eight pod rows were lower bounds, as stated. Measured in the cluster, a pod carries 125 to 200
   users at the service level.
-- The restarts under overload were the liveness probe, and the relaxed probe removes them.
+- The restarts under overload were the liveness probe, and the relaxed probe removed them at the loads of
+  section 4. Far past capacity it does not always: in one run of section 7, at 2,800 to 3,000 users on eight pods
+  sized for 1,600, it restarted seven.
 - The Ingress works now, and balances requests evenly, but loses about a fifth of the throughput because each
   pod's caches stop matching the traffic it gets. The deployment stays on the layer-4 Service.
 - The leading cost on a pod was duplicated detection. A cache shared through Redis removes most of it, and
   carries 2.2 times the users at four pods and 1.2 to 1.6 times at eight, against a baseline run on the same
-  cluster (section 6). Pictures do not take its lock yet, and were most of the detection left. It is off by
+  cluster (section 6). Pictures did not take its lock in those runs, and were most of the detection left; with
+  it, eight pods carried at least 2,600 users instead of 1,600 on the same cluster (section 7), and their limit
+  was later found at 3,200 to 3,600 (section 8). A retry for requests that share a failed picture cut picture
+  failures by 43%, at the price of slower pictures (section 8). It is off by
   default (`SMARTPARK_REDIS_URL` empty), and the deployment does not yet include Redis. The layer-7 Ingress has not been measured with it.

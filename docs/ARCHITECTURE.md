@@ -76,9 +76,13 @@ operations data. The API reference is at `/reference`.
 **With the shared cache on** (`SMARTPARK_REDIS_URL`, off by default), a detection-cache miss checks Redis before
 it runs the detector. If another pod already published a count, this pod uses it. If not, it takes a short lock,
 so that only one pod detects each car park for rankings. The other pods wait up to 15 s for that result, then
-detect for themselves. `/api/annotate-carpark` reads the shared picture but takes no lock, so a pod that does not
-find one draws its own; measured, pictures were 80% to 84% of the detection left with sharing on. The detecting pod draws the annotated frame in the same pass and publishes the count and the picture
-under one frame id. Any Redis error puts the pod back on its own caches for 5 s
+detect for themselves. `/api/annotate-carpark` takes the same path: concurrent requests on one pod share one
+drawing (single-flight), which reads the shared picture first and, if there is none, takes the same lock. Before it
+did, a pod that did not find a picture drew its own, and pictures were 80% to 84% of the detection left with sharing
+on; with the lock they were 47%, and eight pods carried at least 2,600 users instead of 1,600
+([EXPERIMENTS.md](EXPERIMENTS.md), section 7). A request that shared a drawing which failed at the camera tries once
+more, which cut picture 502s per request by 43% (section 8). The detecting pod draws the annotated frame in the same
+pass and publishes the count and the picture under one frame id. Any Redis error puts the pod back on its own caches for 5 s
 (`app/services/shared_cache.py`).
 
 ## Decisions that carry the design
@@ -91,7 +95,7 @@ under one frame id. Any Redis error puts the pod back on its own caches for 5 s
 | Shed above 32 in flight (503) | An unbounded queue turns overload into everyone timing out | Limit 16: 3.0% failures. Limit 32: 0% |
 | `imgsz` 448, confidence 0.40 | Cheapest input size that did not move the count; threshold chosen without labels, by agreement across resolutions | 448: 350 ms and 0.11% drift. 0.40: 0.04% disagreement |
 | Deep `/readyz`, refreshed in the background | A shallow probe keeps a dead model in rotation; awaiting inference in the probe evicts a busy pod | Argued from how the probe queues behind inference on a busy pod; not measured on the fixed build |
-| Optional Redis tier for detections, with a per-car-park lock | Without it every pod detects every car park for rankings; with it one pod does and the others wait for its result. Redis is never required: an error means 5 s on local caches | Detector images per 1,000 requests 30.3 to 11.9 at four pods; four pods 600 to 1,300 users against a same-cluster baseline ([EXPERIMENTS.md](EXPERIMENTS.md), section 6) |
+| Optional Redis tier for detections, with a per-car-park lock | Without it every pod detects every car park; with it one pod does, for rankings and pictures alike, and the others wait for its result. Redis is never required: an error means 5 s on local caches | Detector images per 1,000 requests 30.3 to 11.9 at four pods; four pods 600 to 1,300 users against a same-cluster baseline ([EXPERIMENTS.md](EXPERIMENTS.md), section 6). With pictures under the lock, eight pods 1,600 to at least 2,600 (section 7) |
 | Merge uuid **sets** across pods for active users | One pod sees only part of the traffic, and counts cannot be added: a user who reached two pods would count twice | One pod saw 14 of 30 users, the merged answer was 30. With a user on both of two pods the pods answer 1 and 2, the sum is 3 and the merged answer is 2 |
 
 ## Failure modes have their own status codes
@@ -137,16 +141,15 @@ mitigated and are kept here with their evidence; the rest are open.
 | Weakness | Evidence | Fix, and its cost |
 |---|---|---|
 | **Mitigated, optional:** caches are per pod, so every pod runs the detector on the same car parks | About 130 to 230 images per pod per 120 s step whether it ran alone or as one of four; at 352 ms per image that is roughly 40% to 65% of a pod's CPU ([EXPERIMENTS.md](EXPERIMENTS.md), section 2) | Built: a Redis tier behind each pod's caches (`SMARTPARK_REDIS_URL`), off by default. Measured, detector images per 1,000 requests fell from 30.3 to 11.9 at four pods and from 33.2 to 11.1 at eight ([EXPERIMENTS.md](EXPERIMENTS.md), section 6). The cost is one more service to run; any Redis error sends the pods back to their own caches |
-| **Fixed:** a saturated pod was restarted | At four and eight pods under overload, pod uptimes reset. A controlled rerun kept the events: with a 3 s, three-failure liveness probe the kubelet killed two of four pods for `failed liveness probe`, and they exited cleanly ([EXPERIMENTS.md](EXPERIMENTS.md), section 4) | Done: a 10 s, six-failure probe, under which the same load restarted none, at four pods or eight. The cost is 90 s instead of 45 s to restart a pod that is truly hung |
-| Capacity per pod trends down as pods are added | 200 users on one pod, 150 each on two, 175 on four and 125 on eight ([EXPERIMENTS.md](EXPERIMENTS.md), section 1), consistent with the duplicated detector work above | The shared cache above. Against baselines on the same cluster it took four pods from 600 to 1,300 users and eight from 1,000 to 1,600 (1,200 counting a step that missed by 0.03 points). One run each, and one more service to run |
+| **Fixed:** a saturated pod was restarted | At four and eight pods under overload, pod uptimes reset. A controlled rerun kept the events: with a 3 s, three-failure liveness probe the kubelet killed two of four pods for `failed liveness probe`, and they exited cleanly ([EXPERIMENTS.md](EXPERIMENTS.md), section 4) | Done: a 10 s, six-failure probe, under which the same load restarted none, at four pods or eight. The cost is 90 s instead of 45 s to restart a pod that is truly hung. Far past capacity it can still restart pods: seven of eight at 2,800 to 3,000 users in one run sized for 1,600 (section 7) |
+| Capacity per pod trends down as pods are added | 200 users on one pod, 150 each on two, 175 on four and 125 on eight ([EXPERIMENTS.md](EXPERIMENTS.md), section 1), consistent with the duplicated detector work above | The shared cache above. Against baselines on the same cluster it took four pods from 600 to 1,300 users and eight from 1,000 to 1,600 (1,200 up to a step that missed by 0.03 points); with pictures under its lock, eight pods reached 3,200 to 3,600 ([EXPERIMENTS.md](EXPERIMENTS.md), sections 7 and 8). One run each, and one more service to run |
 | The layer-4 load balancer balances connections, not requests | Per-pod request counts differed by a factor of two at four pods (9515 against 4670 requests in one step) | The layer-7 Ingress in `k8s/`, now working: it spread three pods' requests within 12% of each other, against up to 78% here, but cost about a fifth of the throughput because the per-user cache is per pod ([EXPERIMENTS.md](EXPERIMENTS.md), section 5). Worth measuring again with the shared cache, which shares detection results but not the per-user cache |
 | One cluster in one zone | By construction | A regional cluster, at a higher price |
 | The cameras are simulated and local to each pod | A pod fetches its own frames over HTTP, so under overload it cannot answer its own camera within 5 s and returns 502s: 381 of them in one four-pod overload run. The network path to a real camera, and its failure modes, are not exercised | Real camera endpoints, or serving the simulated frames from outside the pod |
 
 ## Next
 
-The shared cache's lock extended to annotated pictures, which were most of the detection left with sharing on.
-Then the shared cache in the deployment by default, with a managed or replicated Redis, after a run on GKE that
+The shared cache in the deployment by default, with a managed or replicated Redis, after a run on GKE that
 takes Redis away under load ([EXPERIMENTS.md](EXPERIMENTS.md), section 6, measured it only with Redis up).
 A detector that transfers: on two datasets of car parks it has not seen, the model found 1 to 2% of labelled spaces
 ([EVALUATION.md](EVALUATION.md)), so a new site needs labelled images and retraining. With the shared cache on,

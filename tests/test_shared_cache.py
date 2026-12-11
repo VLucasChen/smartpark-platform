@@ -389,3 +389,54 @@ async def test_with_redis_down_pictures_are_still_drawn_once_per_pod(images):
     cid = pod.registry.sample(1)[0].carpark_id
     outs = await asyncio.gather(*(pod.annotate(cid) for _ in range(4)))
     assert pod.annotate_inferences == 1 and all(o.detection.annotated_jpeg_b64 for o in outs)
+
+
+# ---------------------------------------------------------------- a camera failure is not passed to every joiner
+# With single-flight, every request that had joined a drawing whose camera fetch failed got its failure.
+# On GKE a retry cut picture 502s per picture request by 43% (results/annotate-retry/).
+def flaky_camera(pod, failures):
+    """The next `failures` photos fail after a short wait; later ones succeed. Returns the call log."""
+    calls = []
+    real = pod.camera.take_photo
+
+    async def take_photo(cp):
+        calls.append(cp.carpark_id)
+        await asyncio.sleep(0.05)
+        if len(calls) <= failures:
+            raise CameraError("camera timed out")
+        return await real(cp)
+    pod.camera.take_photo = take_photo
+    return calls
+
+
+async def test_requests_that_joined_a_failed_picture_retry_it_once_together(images):
+    pod = make_pod(images)
+    calls = flaky_camera(pod, failures=1)
+    cid = pod.registry.sample(1)[0].carpark_id
+    outs = await asyncio.gather(*(pod.annotate(cid) for _ in range(8)), return_exceptions=True)
+    failed = [o for o in outs if isinstance(o, Exception)]
+    assert len(failed) == 1 and isinstance(failed[0], CameraError)   # only the request that drew it
+    assert len(calls) == 2                                     # one retry for all seven, not seven
+    assert pod.stats()["annotate_retried"] == 7
+    assert len({o.detection.annotated_jpeg_b64 for o in outs if not isinstance(o, Exception)}) == 1
+    assert pod._pending_annotate == {}
+
+
+async def test_a_joined_request_retries_only_once(images):
+    pod = make_pod(images)
+    calls = flaky_camera(pod, failures=10)                     # the camera stays down
+    cid = pod.registry.sample(1)[0].carpark_id
+    outs = await asyncio.gather(*(pod.annotate(cid) for _ in range(8)), return_exceptions=True)
+    assert all(isinstance(o, CameraError) for o in outs)
+    assert len(calls) == 2                                     # the first drawing and one retry
+    assert pod.stats()["annotate_retried"] == 7 and pod._pending_annotate == {}
+
+
+async def test_a_retried_picture_still_takes_the_shared_lock(images, server):
+    pods = [make_pod(images, server, f"pod-{i}") for i in range(2)]
+    flaky_camera(pods[0], failures=1)
+    cid = pods[0].registry.sample(1)[0].carpark_id
+    outs = await asyncio.gather(*(p.annotate(cid) for p in pods for _ in range(3)), return_exceptions=True)
+    assert sum(isinstance(o, Exception) for o in outs) <= 1
+    assert inferred(*pods) == 1                                # the retry did not add a second drawing
+    assert await fakeredis.FakeAsyncRedis(server=server).keys("smartpark:lock:*") == []

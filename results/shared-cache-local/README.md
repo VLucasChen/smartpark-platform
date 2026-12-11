@@ -26,7 +26,7 @@ Run with `docker build -t smartpark-api:shared . && results/shared-cache-local/r
   layer-4 Service on GKE.
 - One run per case.
 - At this light load almost no pictures were drawn twice (9 picture images in `shared`). Under GKE load they were,
-  because the picture path takes no lock: see [`../shared-cache/`](../shared-cache/).
+  because the picture path took no lock at the time: see [`../shared-cache/`](../shared-cache/).
 
 ## Result (this folder, `summary.txt`)
 

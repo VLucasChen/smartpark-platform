@@ -1,0 +1,16 @@
+NAME                               READY   STATUS    RESTARTS      AGE   IP            NODE                                          NOMINATED NODE   READINESS GATES
+locust-master                      1/1     Running   0             30m   10.112.4.6    gke-smartpark-al-loadgen-98c08118-5h1t        <none>           <none>
+locust-worker-6bf645795f-4wnjh     1/1     Running   5 (10s ago)   77m   10.112.5.3    gke-smartpark-al-loadgen-98c08118-mtxp        <none>           <none>
+locust-worker-6bf645795f-5twcf     1/1     Running   5 (10s ago)   77m   10.112.5.4    gke-smartpark-al-loadgen-98c08118-mtxp        <none>           <none>
+locust-worker-6bf645795f-djx4p     1/1     Running   5 (10s ago)   77m   10.112.5.5    gke-smartpark-al-loadgen-98c08118-mtxp        <none>           <none>
+locust-worker-6bf645795f-hnxn9     1/1     Running   5 (10s ago)   77m   10.112.4.4    gke-smartpark-al-loadgen-98c08118-5h1t        <none>           <none>
+locust-worker-6bf645795f-rphf5     1/1     Running   5 (10s ago)   77m   10.112.4.3    gke-smartpark-al-loadgen-98c08118-5h1t        <none>           <none>
+smartpark-api-54c858cd9b-2lhxv     1/1     Running   0             38m   10.112.3.10   gke-smartpark-al-default-pool-afa309e5-v1l6   <none>           <none>
+smartpark-api-54c858cd9b-45g77     1/1     Running   0             34m   10.112.3.11   gke-smartpark-al-default-pool-afa309e5-v1l6   <none>           <none>
+smartpark-api-54c858cd9b-btxqg     1/1     Running   0             32m   10.112.2.20   gke-smartpark-al-default-pool-afa309e5-vsqh   <none>           <none>
+smartpark-api-54c858cd9b-dnl7r     1/1     Running   0             31m   10.112.0.13   gke-smartpark-al-default-pool-afa309e5-jlmc   <none>           <none>
+smartpark-api-54c858cd9b-g5wbw     1/1     Running   0             37m   10.112.1.12   gke-smartpark-al-default-pool-afa309e5-pqmg   <none>           <none>
+smartpark-api-54c858cd9b-gh9tm     1/1     Running   0             33m   10.112.0.12   gke-smartpark-al-default-pool-afa309e5-jlmc   <none>           <none>
+smartpark-api-54c858cd9b-wp5vl     1/1     Running   0             35m   10.112.2.19   gke-smartpark-al-default-pool-afa309e5-vsqh   <none>           <none>
+smartpark-api-54c858cd9b-xvt7s     1/1     Running   0             36m   10.112.0.11   gke-smartpark-al-default-pool-afa309e5-jlmc   <none>           <none>
+smartpark-redis-59c46757b7-lvp8h   1/1     Running   0             77m   10.112.1.7    gke-smartpark-al-default-pool-afa309e5-pqmg   <none>           <none>

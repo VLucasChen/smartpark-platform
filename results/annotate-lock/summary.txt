@@ -1,0 +1,20 @@
+== shared8: 8 pods, 7 restarts seen in the samples
+  requests 745993, failed 14480 (1.94%)
+  coverage of the pod counters 84% of requests (containers whose last sample came before the end of the run, s before it: [256, 256, 256, 443, 606, 606, 606])
+  detector images 6718, 10.8 per 1,000 requests in the window
+  ranking images 1168, 2.6 per 1,000 find-carparks requests; picture images 5550, 49.2 per 1,000 annotate-carpark requests; pictures 83% of the images run
+  picture requests that joined one in flight on the same pod 0, 0 per 1,000 picture requests; retried after the one they joined failed at the camera 0
+  requests shed by the pods 5576
+  shared cache hits 2244, misses 1656, locks_won 258, locks_lost 1385, waited_hits 1249, image_hits 2903, wait_gave_up 136, image_waited_hits 0, image_wait_gave_up 0, errors 661
+  service pod CPU samples: mean 755m, max 1000m
+  redis CPU samples: max 19m of a 500m limit
+== locked8: 8 pods, 0 restarts seen in the samples
+  requests 984712, failed 4074 (0.41%)
+  coverage of the pod counters 88% of requests (containers whose last sample came before the end of the run, s before it: [63, 63, 63, 63, 63, 275, 275, 440])
+  detector images 3192, 3.7 per 1,000 requests in the window
+  ranking images 1690, 2.7 per 1,000 find-carparks requests; picture images 1502, 9.6 per 1,000 annotate-carpark requests; pictures 47% of the images run
+  picture requests that joined one in flight on the same pod 10079, 65 per 1,000 picture requests; retried after the one they joined failed at the camera 0
+  requests shed by the pods 0
+  shared cache hits 2067, misses 2419, locks_won 595, locks_lost 3192, waited_hits 1747, image_hits 2410, wait_gave_up 288, image_waited_hits 826, image_wait_gave_up 328, errors 612
+  service pod CPU samples: mean 765m, max 999m
+  redis CPU samples: max 25m of a 500m limit

@@ -1,0 +1,16 @@
+NAME                               READY   STATUS    RESTARTS      AGE   IP            NODE                                          NOMINATED NODE   READINESS GATES
+locust-master                      1/1     Running   0             40m   10.112.4.6    gke-smartpark-rt-loadgen-51f45175-gp60        <none>           <none>
+locust-worker-6bf645795f-4lv69     1/1     Running   4 (47s ago)   96m   10.112.5.5    gke-smartpark-rt-loadgen-51f45175-0d21        <none>           <none>
+locust-worker-6bf645795f-kb725     1/1     Running   4 (47s ago)   96m   10.112.4.3    gke-smartpark-rt-loadgen-51f45175-gp60        <none>           <none>
+locust-worker-6bf645795f-rz5m6     1/1     Running   4 (47s ago)   96m   10.112.5.3    gke-smartpark-rt-loadgen-51f45175-0d21        <none>           <none>
+locust-worker-6bf645795f-v7fpp     1/1     Running   4 (47s ago)   96m   10.112.4.4    gke-smartpark-rt-loadgen-51f45175-gp60        <none>           <none>
+locust-worker-6bf645795f-w66hm     1/1     Running   4 (47s ago)   96m   10.112.5.4    gke-smartpark-rt-loadgen-51f45175-0d21        <none>           <none>
+smartpark-api-8649475b75-6tpgq     1/1     Running   0             42m   10.112.3.13   gke-smartpark-rt-default-pool-48d12a16-lgmt   <none>           <none>
+smartpark-api-8649475b75-7bcl6     1/1     Running   0             48m   10.112.2.10   gke-smartpark-rt-default-pool-48d12a16-83fc   <none>           <none>
+smartpark-api-8649475b75-9vbtw     1/1     Running   0             47m   10.112.3.11   gke-smartpark-rt-default-pool-48d12a16-lgmt   <none>           <none>
+smartpark-api-8649475b75-gk4qh     1/1     Running   0             41m   10.112.2.12   gke-smartpark-rt-default-pool-48d12a16-83fc   <none>           <none>
+smartpark-api-8649475b75-ndkkb     1/1     Running   0             46m   10.112.1.19   gke-smartpark-rt-default-pool-48d12a16-4wbv   <none>           <none>
+smartpark-api-8649475b75-q424k     1/1     Running   0             44m   10.112.1.20   gke-smartpark-rt-default-pool-48d12a16-4wbv   <none>           <none>
+smartpark-api-8649475b75-s9dxr     1/1     Running   0             45m   10.112.3.12   gke-smartpark-rt-default-pool-48d12a16-lgmt   <none>           <none>
+smartpark-api-8649475b75-ztvd8     1/1     Running   0             43m   10.112.2.11   gke-smartpark-rt-default-pool-48d12a16-83fc   <none>           <none>
+smartpark-redis-59c46757b7-26lrh   1/1     Running   0             96m   10.112.0.7    gke-smartpark-rt-default-pool-48d12a16-xd9m   <none>           <none>

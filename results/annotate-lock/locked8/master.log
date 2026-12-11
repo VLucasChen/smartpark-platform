@@ -1,0 +1,104 @@
+[2026-12-11 02:49:19,051] locust-master/INFO/locust.main: Starting Locust 2.42.6
+[2026-12-11 02:49:24,061] locust-master/INFO/root: Waiting for workers to be ready, 0 of 5 connected
+[2026-12-11 02:49:25,063] locust-master/INFO/root: Waiting for workers to be ready, 0 of 5 connected
+[2026-12-11 02:49:26,065] locust-master/INFO/root: Waiting for workers to be ready, 0 of 5 connected
+[2026-12-11 02:49:27,066] locust-master/INFO/root: Waiting for workers to be ready, 0 of 5 connected
+[2026-12-11 02:49:28,068] locust-master/INFO/root: Waiting for workers to be ready, 0 of 5 connected
+[2026-12-11 02:49:29,069] locust-master/INFO/root: Waiting for workers to be ready, 0 of 5 connected
+[2026-12-11 02:49:30,071] locust-master/INFO/root: Waiting for workers to be ready, 0 of 5 connected
+[2026-12-11 02:49:31,072] locust-master/INFO/root: Waiting for workers to be ready, 0 of 5 connected
+[2026-12-11 02:49:32,074] locust-master/INFO/root: Waiting for workers to be ready, 0 of 5 connected
+[2026-12-11 02:49:33,076] locust-master/INFO/root: Waiting for workers to be ready, 0 of 5 connected
+[2026-12-11 02:49:34,077] locust-master/INFO/root: Waiting for workers to be ready, 0 of 5 connected
+[2026-12-11 02:49:35,078] locust-master/INFO/root: Waiting for workers to be ready, 0 of 5 connected
+[2026-12-11 02:49:35,209] locust-master/INFO/locust.runners: locust-worker-6bf645795f-5twcf_ff27a87425524d938d55431bc20b68cf (index 0) reported as ready. 1 workers connected.
+[2026-12-11 02:49:36,081] locust-master/INFO/root: Waiting for workers to be ready, 1 of 5 connected
+[2026-12-11 02:49:37,082] locust-master/INFO/root: Waiting for workers to be ready, 1 of 5 connected
+[2026-12-11 02:49:38,084] locust-master/INFO/root: Waiting for workers to be ready, 1 of 5 connected
+[2026-12-11 02:49:39,085] locust-master/INFO/root: Waiting for workers to be ready, 1 of 5 connected
+[2026-12-11 02:49:40,087] locust-master/INFO/root: Waiting for workers to be ready, 1 of 5 connected
+[2026-12-11 02:49:40,750] locust-master/INFO/locust.runners: locust-worker-6bf645795f-rphf5_0283b16edba54bc1ab89998c0d188fe4 (index 1) reported as ready. 2 workers connected.
+[2026-12-11 02:49:41,089] locust-master/INFO/root: Waiting for workers to be ready, 2 of 5 connected
+[2026-12-11 02:49:42,090] locust-master/INFO/root: Waiting for workers to be ready, 2 of 5 connected
+[2026-12-11 02:49:42,141] locust-master/INFO/locust.runners: locust-worker-6bf645795f-4wnjh_6fc39f14c71648a6a1093e39da798bd7 (index 2) reported as ready. 3 workers connected.
+[2026-12-11 02:49:42,701] locust-master/INFO/locust.runners: locust-worker-6bf645795f-hnxn9_498d6102001f4513be147dfdf2295511 (index 3) reported as ready. 4 workers connected.
+[2026-12-11 02:49:43,091] locust-master/INFO/root: Waiting for workers to be ready, 4 of 5 connected
+[2026-12-11 02:49:44,092] locust-master/INFO/root: Waiting for workers to be ready, 4 of 5 connected
+[2026-12-11 02:49:45,041] locust-master/INFO/locust.runners: locust-worker-6bf645795f-djx4p_284d11f3d97c498e8ed35103f14d1825 (index 4) reported as ready. 5 workers connected.
+[2026-12-11 02:49:45,094] locust-master/INFO/locust.runners: Shape test starting.
+[2026-12-11 02:49:45,095] locust-master/INFO/locust.runners: Shape worker starting
+[2026-12-11 02:49:45,095] locust-master/INFO/locust.runners: Shape test updating to 400 users at 100.00 spawn rate
+[2026-12-11 02:49:45,095] locust-master/INFO/locust.runners: Sending spawn jobs of 400 users at 100.00 spawn rate to 5 ready workers
+[2026-12-11 02:49:48,288] locust-master/INFO/locust.runners: All users spawned: {"ParkingUser": 400} (400 total users)
+[2026-12-11 02:51:45,660] locust-master/INFO/locust.runners: Shape test updating to 600 users at 100.00 spawn rate
+[2026-12-11 02:51:45,660] locust-master/INFO/locust.runners: Sending spawn jobs of 600 users at 100.00 spawn rate to 5 ready workers
+[2026-12-11 02:51:46,869] locust-master/INFO/locust.runners: All users spawned: {"ParkingUser": 600} (600 total users)
+[2026-12-11 02:53:45,550] locust-master/INFO/locust.runners: Shape test updating to 800 users at 100.00 spawn rate
+[2026-12-11 02:53:45,550] locust-master/INFO/locust.runners: Sending spawn jobs of 800 users at 100.00 spawn rate to 5 ready workers
+[2026-12-11 02:53:46,757] locust-master/INFO/locust.runners: All users spawned: {"ParkingUser": 800} (800 total users)
+[2026-12-11 02:55:45,535] locust-master/INFO/locust.runners: Shape test updating to 1000 users at 100.00 spawn rate
+[2026-12-11 02:55:45,535] locust-master/INFO/locust.runners: Sending spawn jobs of 1000 users at 100.00 spawn rate to 5 ready workers
+[2026-12-11 02:55:46,743] locust-master/INFO/locust.runners: All users spawned: {"ParkingUser": 1000} (1000 total users)
+[2026-12-11 02:57:45,722] locust-master/INFO/locust.runners: Shape test updating to 1200 users at 100.00 spawn rate
+[2026-12-11 02:57:45,722] locust-master/INFO/locust.runners: Sending spawn jobs of 1200 users at 100.00 spawn rate to 5 ready workers
+[2026-12-11 02:57:46,984] locust-master/INFO/locust.runners: All users spawned: {"ParkingUser": 1200} (1200 total users)
+[2026-12-11 02:59:45,974] locust-master/INFO/locust.runners: Shape test updating to 1400 users at 100.00 spawn rate
+[2026-12-11 02:59:45,974] locust-master/INFO/locust.runners: Sending spawn jobs of 1400 users at 100.00 spawn rate to 5 ready workers
+[2026-12-11 02:59:47,182] locust-master/INFO/locust.runners: All users spawned: {"ParkingUser": 1400} (1400 total users)
+[2026-12-11 03:01:45,312] locust-master/INFO/locust.runners: Shape test updating to 1600 users at 100.00 spawn rate
+[2026-12-11 03:01:45,312] locust-master/INFO/locust.runners: Sending spawn jobs of 1600 users at 100.00 spawn rate to 5 ready workers
+[2026-12-11 03:01:46,543] locust-master/INFO/locust.runners: All users spawned: {"ParkingUser": 1600} (1600 total users)
+[2026-12-11 03:03:45,694] locust-master/INFO/locust.runners: Shape test updating to 1800 users at 100.00 spawn rate
+[2026-12-11 03:03:45,694] locust-master/INFO/locust.runners: Sending spawn jobs of 1800 users at 100.00 spawn rate to 5 ready workers
+[2026-12-11 03:03:46,928] locust-master/INFO/locust.runners: All users spawned: {"ParkingUser": 1800} (1800 total users)
+[2026-12-11 03:05:45,137] locust-master/INFO/locust.runners: Shape test updating to 2000 users at 100.00 spawn rate
+[2026-12-11 03:05:45,137] locust-master/INFO/locust.runners: Sending spawn jobs of 2000 users at 100.00 spawn rate to 5 ready workers
+[2026-12-11 03:05:46,357] locust-master/INFO/locust.runners: All users spawned: {"ParkingUser": 2000} (2000 total users)
+[2026-12-11 03:07:45,593] locust-master/INFO/locust.runners: Shape test updating to 2200 users at 100.00 spawn rate
+[2026-12-11 03:07:45,593] locust-master/INFO/locust.runners: Sending spawn jobs of 2200 users at 100.00 spawn rate to 5 ready workers
+[2026-12-11 03:07:46,815] locust-master/INFO/locust.runners: All users spawned: {"ParkingUser": 2200} (2200 total users)
+[2026-12-11 03:09:46,063] locust-master/INFO/locust.runners: Shape test updating to 2400 users at 100.00 spawn rate
+[2026-12-11 03:09:46,063] locust-master/INFO/locust.runners: Sending spawn jobs of 2400 users at 100.00 spawn rate to 5 ready workers
+[2026-12-11 03:09:47,285] locust-master/INFO/locust.runners: All users spawned: {"ParkingUser": 2400} (2400 total users)
+[2026-12-11 03:11:45,491] locust-master/INFO/locust.runners: Shape test updating to 2600 users at 100.00 spawn rate
+[2026-12-11 03:11:45,491] locust-master/INFO/locust.runners: Sending spawn jobs of 2600 users at 100.00 spawn rate to 5 ready workers
+[2026-12-11 03:11:46,731] locust-master/INFO/locust.runners: All users spawned: {"ParkingUser": 2600} (2600 total users)
+[2026-12-11 03:13:45,881] locust-master/INFO/locust.runners: Shape test updating to 2800 users at 100.00 spawn rate
+[2026-12-11 03:13:45,882] locust-master/INFO/locust.runners: Sending spawn jobs of 2800 users at 100.00 spawn rate to 5 ready workers
+[2026-12-11 03:13:47,178] locust-master/INFO/locust.runners: All users spawned: {"ParkingUser": 2800} (2800 total users)
+[2026-12-11 03:15:45,346] locust-master/INFO/locust.runners: Shape test updating to 3000 users at 100.00 spawn rate
+[2026-12-11 03:15:45,347] locust-master/INFO/locust.runners: Sending spawn jobs of 3000 users at 100.00 spawn rate to 5 ready workers
+[2026-12-11 03:15:46,578] locust-master/INFO/locust.runners: All users spawned: {"ParkingUser": 3000} (3000 total users)
+[2026-12-11 03:19:45,369] locust-master/INFO/locust.runners: Shape test stopping
+[2026-12-11 03:19:45,503] locust-master/INFO/locust.runners: Worker 'locust-worker-6bf645795f-djx4p_284d11f3d97c498e8ed35103f14d1825' (index 4) quit. 0 workers ready.
+[2026-12-11 03:19:45,555] locust-master/INFO/locust.runners: Worker 'locust-worker-6bf645795f-hnxn9_498d6102001f4513be147dfdf2295511' (index 3) quit. 0 workers ready.
+[2026-12-11 03:19:45,576] locust-master/INFO/locust.runners: Worker 'locust-worker-6bf645795f-5twcf_ff27a87425524d938d55431bc20b68cf' (index 0) quit. 0 workers ready.
+[2026-12-11 03:19:45,584] locust-master/INFO/locust.runners: Worker 'locust-worker-6bf645795f-rphf5_0283b16edba54bc1ab89998c0d188fe4' (index 1) quit. 0 workers ready.
+[2026-12-11 03:19:45,588] locust-master/INFO/locust.runners: Worker 'locust-worker-6bf645795f-4wnjh_6fc39f14c71648a6a1093e39da798bd7' (index 2) quit. 0 workers ready.
+[2026-12-11 03:19:45,588] locust-master/INFO/locust.runners: The last worker quit, stopping test.
+[2026-12-11 03:19:45,871] locust-master/INFO/locust.main: --run-time limit reached, shutting down
+[2026-12-11 03:19:46,880] locust-master/INFO/locust.main: Shutting down (exit code 1)
+Type     Name                                                                          # reqs      # fails |    Avg     Min     Max    Med |   req/s  failures/s
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+GET      /api/annotate-carpark                                                         178388  3978(2.23%) |    647       3   23719    120 |   99.08        2.21
+GET      /api/find-carparks                                                            717812   132(0.02%) |   1271       1   42326    180 |  398.69        0.07
+GET      /api/ops/active-users                                                          90413     0(0.00%) |   2249      10   31383   2100 |   50.22        0.00
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+         Aggregated                                                                    986613  4110(0.42%) |   1248       1   42326    210 |  547.99        2.28
+
+Response time percentiles (approximated)
+Type     Name                                                                                  50%    66%    75%    80%    90%    95%    98%    99%  99.9% 99.99%   100% # reqs
+--------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
+GET      /api/annotate-carpark                                                                 120    290    480    620   1200   3400   6900   9100  17000  21000  24000 178388
+GET      /api/find-carparks                                                                    180    520    910   1300   4700   7200  10000  12000  19000  29000  42000 717812
+GET      /api/ops/active-users                                                                2100   2600   3000   3300   4000   4700   5500   6000   8000  14000  31000  90413
+--------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
+         Aggregated                                                                            210    610   1200   1800   4100   6400   9400  12000  19000  27000  42000 986613
+
+Error report
+# occurrences      Error                                                                                               
+------------------|---------------------------------------------------------------------------------------------------------------------------------------------
+3978               GET /api/annotate-carpark: 'HTTP 502'                                                               
+132                GET /api/find-carparks: 'HTTP 502'                                                                  
+------------------|---------------------------------------------------------------------------------------------------------------------------------------------
+

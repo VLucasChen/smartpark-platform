@@ -1,0 +1,8 @@
+smartpark-api-54c858cd9b-2lhxv australia-southeast1-docker.pkg.dev/PROJECT_ID/smartpark/smartpark-api:v16
+smartpark-api-54c858cd9b-45g77 australia-southeast1-docker.pkg.dev/PROJECT_ID/smartpark/smartpark-api:v16
+smartpark-api-54c858cd9b-btxqg australia-southeast1-docker.pkg.dev/PROJECT_ID/smartpark/smartpark-api:v16
+smartpark-api-54c858cd9b-dnl7r australia-southeast1-docker.pkg.dev/PROJECT_ID/smartpark/smartpark-api:v16
+smartpark-api-54c858cd9b-g5wbw australia-southeast1-docker.pkg.dev/PROJECT_ID/smartpark/smartpark-api:v16
+smartpark-api-54c858cd9b-gh9tm australia-southeast1-docker.pkg.dev/PROJECT_ID/smartpark/smartpark-api:v16
+smartpark-api-54c858cd9b-wp5vl australia-southeast1-docker.pkg.dev/PROJECT_ID/smartpark/smartpark-api:v16
+smartpark-api-54c858cd9b-xvt7s australia-southeast1-docker.pkg.dev/PROJECT_ID/smartpark/smartpark-api:v16
