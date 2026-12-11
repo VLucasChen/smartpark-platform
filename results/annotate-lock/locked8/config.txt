@@ -1,0 +1,1 @@
+pods=8 start=400 step=200 max=3000 step_seconds=120 redis_url=redis://smartpark-redis:6379/0 image=v16 host=http://smartpark-api workers=5

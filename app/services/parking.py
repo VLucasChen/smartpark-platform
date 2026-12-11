@@ -76,7 +76,8 @@ class ParkingService:
         self.frame_cache = TTLCache(settings.cache_ttl_seconds)
         self._pending: dict[str, asyncio.Future] = {}   # single-flight per car park
         self._pending_annotate: dict[str, asyncio.Future] = {}   # and per car park picture
-        self.annotate_joined = 0        # picture requests that joined one already being drawn
+        self.annotate_joined = 0        # joins of a picture already being drawn (a retry joins again)
+        self.annotate_retried = 0       # joined picture requests that tried again after a camera error
         self.shed_count = 0
         self.annotate_inferences = 0    # images run for /api/annotate-carpark, apart from the rankings
         # Frame id under which this pod published the count it holds for a car park, so an annotated
@@ -282,6 +283,7 @@ class ParkingService:
             raise CarParkNotFound(carpark_id)
         # Single-flight, as for rankings: concurrent requests for one car park's picture share one
         # drawing. Before this, a cache miss drew once per request.
+        retried = False
         while True:
             if (hit := self.annotation_cache.get(carpark_id)) is not None:
                 return AnnotateOutcome(cp, hit, cached=True)
@@ -295,6 +297,15 @@ class ParkingService:
                 if asyncio.current_task().cancelling():
                     raise                                   # this request was cancelled
                 # The request drawing it was cancelled (its own deadline), not this one: draw it here.
+            except CameraError:
+                # The drawing this request joined failed at the camera, and without this every request
+                # waiting on it got the same 502 (results/annotate-retry/). Each joined request tries
+                # once more, and those that fail together retry together, as one new drawing. A request
+                # that drew for itself does not retry.
+                if retried:
+                    raise
+                retried = True
+                self.annotate_retried += 1
         fut = asyncio.get_running_loop().create_future()
         self._pending_annotate[carpark_id] = fut            # registered before the first await
         try:
@@ -428,6 +439,7 @@ class ParkingService:
             "requests_shed": self.shed_count,
             "annotate_inferences": self.annotate_inferences,
             "annotate_joined": self.annotate_joined,
+            "annotate_retried": self.annotate_retried,
             "pending_annotate": len(self._pending_annotate),
             "shared_cache": self.shared.stats() if self.shared is not None else {"enabled": False},
         }

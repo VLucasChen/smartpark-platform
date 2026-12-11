@@ -1,0 +1,9 @@
+Method,Name,Error,Occurrences
+GET,/api/find-carparks,CatchResponseError('HTTP 0'),32
+GET,/api/find-carparks,CatchResponseError('HTTP 502'),1008
+GET,/api/ops/active-users,"RetriesExceeded('http://smartpark-api/api/ops/active-users', 0, original=timed out)",11
+GET,/api/annotate-carpark,CatchResponseError('HTTP 503'),5651
+GET,/api/annotate-carpark,CatchResponseError('HTTP 502'),2773
+GET,/api/annotate-carpark,CatchResponseError('HTTP 0'),28
+GET,/api/find-carparks,CatchResponseError('HTTP 503'),5027
+GET,/api/annotate-carpark,CatchResponseError('HTTP 500'),3

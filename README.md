@@ -140,7 +140,8 @@ What it found, with the evidence and the criteria in [docs/EXPERIMENTS.md](docs/
   cluster's events were deleted with it. A second ran the same overload twice on four pods, changing only the probe,
   and kept the events: with a 3 s timeout and three failures, two pods were killed by the kubelet with
   `failed liveness probe` and exited cleanly; with 10 s and six failures, none were, at four pods or at eight. The
-  longer window is now the shipped one.
+  longer window is now the shipped one. Far past capacity it can still restart pods: one later run at 2,800 to 3,000
+  users on eight pods sized for 1,600 restarted seven.
 - **Layer 7 balances evenly but, here, costs throughput.** The Ingress had never worked. On a current GKE cluster it was silently
   ignored, because it named its class with a field that needs an IngressClass the cluster did not have. Fixed, it spread requests
   across three pods within 12% of each other, against up to 78% behind the layer-4 Service, but delivered about a
@@ -148,10 +149,18 @@ What it found, with the evidence and the criteria in [docs/EXPERIMENTS.md](docs/
   The deployment stays on layer 4; it has not been re-measured with the shared cache below.
 - **A cache shared across pods raised capacity.** Without it every pod ran the detector on every car park. With an
   optional Redis tier, one pod detects a car park for rankings and the others read its result, and detector work per
-  request fell 2.5 to 3 times. Annotated pictures do not take that lock yet and were most of the work left. Against a baseline run on the same cluster, four pods went from 600 to 1,300 users. Eight pods went
-  from 1,000 to 1,600 by the usual rule, or 1,200 counting a step that missed by 0.03 points. Redis stayed under 5% of
+  request fell 2.5 to 3 times. Against a baseline run on the same cluster, four pods went from 600 to 1,300 users. Eight pods went
+  from 1,000 to 1,600 by the usual rule, or 1,200 up to a step that missed by 0.03 points. Redis stayed under 5% of
   its CPU. That four-pod baseline carried 600 users where the published run carried 700, so each comparison is
   within one cluster.
+- **Pictures under the same lock took eight pods further.** In those runs annotated pictures took no lock and were
+  80% to 84% of the detection left. With the same lock, and single-flight on each pod, picture detection per request
+  fell about 5 times. Eight pods met the service level at every step to 2,600 users and at 3,000, the top of the
+  ramp (2,800 missed at 1.11%), against 1,600 for the same pods without it on the same cluster. No request was
+  shed. A second run, on a ramp to 4,000, found their limit at 3,200 to 3,600.
+- **Requests that share a failed picture now retry it once.** With single-flight, one failed camera fetch failed
+  every picture request waiting on it. Letting those requests retry once, together, cut picture 502s per picture
+  request by 43%, at the price of slower pictures (95th percentile 4.5 to 6.2 s).
 
 The mistakes I made and corrected along the way, including a validator that rejected two runs for the wrong reason, are
 in [docs/POSTMORTEMS.md](docs/POSTMORTEMS.md). [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) also covers the duplicated detector work
@@ -221,6 +230,7 @@ answers 404; `/readyz` works.
   detector on the same car parks, and capacity per pod trends down as pods are added. With it (`SMARTPARK_REDIS_URL`
   and `k8s/experiments/redis.yaml`), the gain was measured once per configuration, with one Redis pod and no
   replica. Losing Redis was tested only on a laptop, where the pods fell back to their own caches and no request failed.
+  Pictures under the lock were measured at eight pods only, in three runs: two without the retry and one with it.
 - **The cameras are simulated inside each pod.** Under overload a pod cannot answer its own camera in time and
   returns 502s, a failure that real cameras elsewhere would not cause.
 - **Capacities are for one load shape.** Each was measured once, with load rising by 50 to 200 users every two

@@ -1,15 +1,22 @@
 #!/usr/bin/env bash
 # What does a shared detection cache buy? docs/EXPERIMENTS.md (section 2) found each pod repeating its
 # neighbours' detector work, 40% to 65% of its CPU. This runs the capacity benchmark of section 1 on four and
-# eight pods twice each, in the same cluster, once with each pod's own caches and once with counts and pictures
-# shared through one Redis (k8s/experiments/redis.yaml). Only SMARTPARK_REDIS_URL changes between the two.
-# Redis runs in both, so the pods are packed the same way.
+# eight pods, in the same cluster, once with each pod's own caches and once with counts and pictures shared
+# through one Redis (k8s/experiments/redis.yaml). Only SMARTPARK_REDIS_URL changes between the two (section 6).
+# Redis runs in both, so the pods are packed the same way. Two more eight-pod configurations compare images:
+# locked8, in which pictures take the same lock (section 7), and retry8, which adds a retry (section 8). They
+# run only when LOCK_TAG and RETRY_TAG are set.
 #
-# Needs a cluster with three service nodes for four pods, four for eight (see below), a tainted `loadgen` pool, the image (built from this commit) and
-# the assets already uploaded, and the deployment created and set up by scripts/06_workload_identity.sh.
+# Needs a cluster with three service nodes for four pods, four for eight (see below), a tainted `loadgen` pool,
+# every image a configuration names already built, the assets uploaded, and the deployment created and set up
+# by scripts/06_workload_identity.sh.
 #
 # Usage: PROJECT_ID=... CLUSTER=... TAG=v15 DEADLINE=<epoch s> ./scripts/10_shared_cache.sh
-#        ONLY="shared8" runs just the named configurations.
+#        ONLY="shared8" runs just the named configurations. OUT sets the results folder
+#        (default results/shared-cache, which a rerun would overwrite).
+#        TAG=v15 LOCK_TAG=v16 ONLY="shared8 locked8" OUT=results/annotate-lock compares TAG with LOCK_TAG.
+#        TAG=v16 LOCK_TAG=v16 RETRY_TAG=v17 ONLY="locked8 retry8" MAX8=4000 OUT=results/annotate-retry
+#        compares LOCK_TAG with RETRY_TAG; MAX8 sets the top of the eight-pod ramps (default 3,000).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [ -n "${PROJECT_ID:-}" ] || { echo "set PROJECT_ID explicitly"; exit 1; }
@@ -32,6 +39,8 @@ check_time() {
 evidence() {   # dir
   local d=$1
   kubectl get pods -o wide > "$d/pods.txt"
+  kubectl get pods -l app=smartpark -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.spec.containers[0].image}{"\n"}{end}' \
+    > "$d/images.txt"
   kubectl get pods -l app=smartpark \
     -o jsonpath='{range .items[*]}{.metadata.name}{" restarts="}{.status.containerStatuses[0].restartCount}{" last="}{.status.containerStatuses[0].lastState.terminated.reason}{" exit="}{.status.containerStatuses[0].lastState.terminated.exitCode}{"\n"}{end}' \
     > "$d/restarts.txt"
@@ -59,12 +68,13 @@ print(json.dumps({'ts': $ts, 'pod': s['pod'], 'requests_in_step': a['requests_in
   done
 }
 
-one() {   # name pods start step max redis_url
-  local name=$1 pods=$2 start=$3 step=$4 max=$5 redis=$6 d="$OUT/$1"
+one() {   # name pods start step max redis_url [tag]
+  local name=$1 pods=$2 start=$3 step=$4 max=$5 redis=$6 tag=${7:-$TAG} d="$OUT/$1"
   check_time "$name"
   mkdir -p "$d"
   echo "== $name: $pods pod(s), $start to $max users in steps of $step, redis='$redis'"
-  echo "pods=$pods start=$start step=$step max=$max step_seconds=$STEP_SECONDS redis_url=$redis image=$TAG host=$HOST workers=$WORKERS" > "$d/config.txt"
+  echo "pods=$pods start=$start step=$step max=$max step_seconds=$STEP_SECONDS redis_url=$redis image=$tag host=$HOST workers=$WORKERS" > "$d/config.txt"
+  kubectl set image deploy/smartpark-api api="${IMAGE%:*}:$tag"
   kubectl set env deploy/smartpark-api -c api SMARTPARK_REDIS_URL="$redis"
   kubectl scale deploy/smartpark-api --replicas="$pods"
   # Cold caches for every configuration, in the pods and in Redis.
@@ -114,4 +124,9 @@ run() {
 run local4   4 200 100 800  ""
 run shared4  4 200 100 1600 "$REDIS_URL"
 run local8   8 400 200 2000 ""
-run shared8  8 400 200 3000 "$REDIS_URL"
+MAX8=${MAX8:-3000}
+run shared8  8 400 200 "$MAX8" "$REDIS_URL"
+# The same as shared8 on an image in which annotated pictures take the lock too (LOCK_TAG).
+if [ -n "${LOCK_TAG:-}" ]; then run locked8 8 400 200 "$MAX8" "$REDIS_URL" "$LOCK_TAG"; fi
+# The same again, with joined picture requests retrying once after a camera failure (RETRY_TAG).
+if [ -n "${RETRY_TAG:-}" ]; then run retry8 8 400 200 "$MAX8" "$REDIS_URL" "$RETRY_TAG"; fi

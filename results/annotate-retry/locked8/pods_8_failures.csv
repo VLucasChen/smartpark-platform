@@ -1,0 +1,5 @@
+Method,Name,Error,Occurrences
+GET,/api/find-carparks,CatchResponseError('HTTP 0'),8
+GET,/api/find-carparks,CatchResponseError('HTTP 502'),434
+GET,/api/annotate-carpark,CatchResponseError('HTTP 502'),9103
+GET,/api/ops/active-users,"ConnectionRefusedError(111, 'Connection refused')",1
