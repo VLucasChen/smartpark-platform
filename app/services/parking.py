@@ -75,6 +75,8 @@ class ParkingService:
         # One JPEG per car park, about 150 KB: under 20 MB at 99 car parks.
         self.frame_cache = TTLCache(settings.cache_ttl_seconds)
         self._pending: dict[str, asyncio.Future] = {}   # single-flight per car park
+        self._pending_annotate: dict[str, asyncio.Future] = {}   # and per car park picture
+        self.annotate_joined = 0        # picture requests that joined one already being drawn
         self.shed_count = 0
         self.annotate_inferences = 0    # images run for /api/annotate-carpark, apart from the rankings
         # Frame id under which this pod published the count it holds for a car park, so an annotated
@@ -278,36 +280,82 @@ class ParkingService:
         cp = self.registry.get(carpark_id)
         if cp is None:
             raise CarParkNotFound(carpark_id)
-        if (hit := self.annotation_cache.get(carpark_id)) is not None:
-            return AnnotateOutcome(cp, hit, cached=True)
+        # Single-flight, as for rankings: concurrent requests for one car park's picture share one
+        # drawing. Before this, a cache miss drew once per request.
+        while True:
+            if (hit := self.annotation_cache.get(carpark_id)) is not None:
+                return AnnotateOutcome(cp, hit, cached=True)
+            fut = self._pending_annotate.get(carpark_id)
+            if fut is None:
+                break
+            self.annotate_joined += 1
+            try:
+                return await asyncio.shield(fut)            # shield: see _detect_many
+            except asyncio.CancelledError:
+                if asyncio.current_task().cancelling():
+                    raise                                   # this request was cancelled
+                # The request drawing it was cancelled (its own deadline), not this one: draw it here.
+        fut = asyncio.get_running_loop().create_future()
+        self._pending_annotate[carpark_id] = fut            # registered before the first await
+        try:
+            out = await self._draw(cp)
+        except BaseException as exc:
+            _fail_single_flight(fut, exc)
+            raise
+        finally:
+            if self._pending_annotate.get(carpark_id) is fut:
+                del self._pending_annotate[carpark_id]
+        if not fut.done():
+            fut.set_result(out)
+        return out
+
+    async def _draw(self, cp: CarPark) -> AnnotateOutcome:
+        carpark_id = cp.carpark_id
+        claimed = False
         # Another pod may have drawn the current count's frame already. Only asked when this pod has
         # no frame of its own: one it has is the frame behind its own count, and it draws that one.
-        if (self.shared is not None and self.frame_cache.get(carpark_id) is None
-                and (found := await self.shared.get_annotated(carpark_id)) is not None):
-            det, left = found
-            self._adopt(cp, DetectionResult(det.available_spaces, det.occupied_spaces,
-                                             det.confidence_score, 0.0), left)
-            self.annotation_cache.set(carpark_id, det, ttl=left)
-            return AnnotateOutcome(cp, det, cached=True)
-        # Draw on the frame behind the current count when there is one, so the image and the
-        # ranking agree. Only a car park with no fresh count gets a new photo.
-        frame = self.frame_cache.get(carpark_id)
-        with self._admission() as hold:
-            data = frame if frame is not None else (await self.camera.take_photo(cp)).data  # may raise CameraError
-            image = await asyncio.to_thread(_decode, data)
-            det = (await self.detector.predict_batch([image], annotate=True, hold=hold))[0]
-            self.annotate_inferences += 1
-        if frame is None:
-            self._store(cp, det, data)
-            if self.shared is not None:
-                await self._publish(carpark_id, det)                  # the count and its picture
-        elif self.shared is not None and (fid := self._published_frame.get(carpark_id)) is not None:
-            await self.shared.put_image(carpark_id, fid, det.annotated_jpeg_b64)
-        # A detection that finished while this one ran has a newer frame; do not pin an
-        # annotation of the older one in front of it.
-        if frame is None or self.frame_cache.get(carpark_id) is frame:
-            self.annotation_cache.set(carpark_id, det)
-        return AnnotateOutcome(cp, det, cached=False)
+        if self.shared is not None and self.frame_cache.get(carpark_id) is None:
+            if (found := await self.shared.get_annotated(carpark_id)) is not None:
+                return self._adopt_annotated(cp, *found)
+            # No picture to share: take the car park's lock, the one rankings take, so only one pod
+            # photographs and detects it. The others wait for the count and picture it publishes.
+            won, _ = await self.shared.claim([carpark_id])
+            claimed = bool(won)
+            if not claimed and (found := await self.shared.wait_for_annotated(carpark_id)) is not None:
+                return self._adopt_annotated(cp, *found)
+        released = False
+        try:
+            # Draw on the frame behind the current count when there is one, so the image and the
+            # ranking agree. Only a car park with no fresh count gets a new photo.
+            frame = self.frame_cache.get(carpark_id)
+            with self._admission() as hold:
+                data = frame if frame is not None else (await self.camera.take_photo(cp)).data  # may raise CameraError
+                image = await asyncio.to_thread(_decode, data)
+                det = (await self.detector.predict_batch([image], annotate=True, hold=hold))[0]
+                self.annotate_inferences += 1
+            if frame is None:
+                self._store(cp, det, data)
+                if self.shared is not None:
+                    await self._publish(carpark_id, det)              # the count and its picture; frees the lock
+                    released = True
+            elif self.shared is not None and (fid := self._published_frame.get(carpark_id)) is not None:
+                await self.shared.put_image(carpark_id, fid, det.annotated_jpeg_b64)
+            # A detection that finished while this one ran has a newer frame; do not pin an
+            # annotation of the older one in front of it.
+            if frame is None or self.frame_cache.get(carpark_id) is frame:
+                self.annotation_cache.set(carpark_id, det)
+            return AnnotateOutcome(cp, det, cached=False)
+        finally:
+            if claimed and not released:
+                # Shed, camera failure, deadline, or a ranking on this pod supplied the frame meanwhile:
+                # free the lock now so other pods stop waiting for a picture that will not come.
+                await self.shared.release([carpark_id])
+
+    def _adopt_annotated(self, cp: CarPark, det: DetectionResult, seconds_left: float) -> AnnotateOutcome:
+        self._adopt(cp, DetectionResult(det.available_spaces, det.occupied_spaces, det.confidence_score, 0.0),
+                    seconds_left)
+        self.annotation_cache.set(cp.carpark_id, det, ttl=seconds_left)
+        return AnnotateOutcome(cp, det, cached=True)
 
     # ------------------------------------------------------------------ helpers
     @contextmanager
@@ -379,6 +427,8 @@ class ParkingService:
             "admitted": self._admitted,
             "requests_shed": self.shed_count,
             "annotate_inferences": self.annotate_inferences,
+            "annotate_joined": self.annotate_joined,
+            "pending_annotate": len(self._pending_annotate),
             "shared_cache": self.shared.stats() if self.shared is not None else {"enabled": False},
         }
 

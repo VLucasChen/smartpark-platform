@@ -16,8 +16,10 @@ What is shared, and what is not:
   and the number always come from the same photo, as they do within one pod.
 - The raw frames are not shared; a pod that needs to draw on a frame it does not have takes a new photo.
 - A short lock (``SET NX`` with an expiry) makes one pod the owner of a missing car park; the
-  others poll for its result instead of running the same inference. The expiry means a pod that
-  dies holding the lock blocks the others for at most ``lock_seconds``.
+  others poll for its result instead of running the same inference. Rankings and pictures take the
+  same lock, because a pod drawing a picture on a car park it has no frame for detects it and
+  publishes both. The expiry means a pod that dies holding the lock blocks the others for at most
+  ``lock_seconds``.
 
 Redis is an accelerator, never a dependency. Every call has a short timeout, and after an
 error the cache stops calling Redis for ``backoff_seconds``. While it is down a pod behaves
@@ -62,6 +64,8 @@ class SharedCountCache:
         self.waited_hits = 0
         self.wait_gave_up = 0
         self.image_hits = 0
+        self.image_waited_hits = 0
+        self.image_wait_gave_up = 0
         self.errors = 0
 
     # ------------------------------------------------------------------ keys
@@ -160,6 +164,12 @@ class SharedCountCache:
         except Exception as exc:                                      # noqa: BLE001
             self._failed("get_annotated", exc)
             return None
+        found = self._annotated(count, image)
+        if found is not None:
+            self.image_hits += 1
+        return found
+
+    def _annotated(self, count, image) -> tuple[DetectionResult, float] | None:
         if count is None or image is None:
             return None
         try:
@@ -167,10 +177,36 @@ class SharedCountCache:
             left = self.ttl - (time.time() - c["at"])
             if left <= 0 or c.get("frame") is None or c["frame"] != i["frame"]:
                 return None                                           # drawn on a different photo
-            self.image_hits += 1
             return DetectionResult(c["free"], c["occupied"], c["confidence"], 0.0, i["jpeg_b64"]), left
         except (ValueError, KeyError, TypeError):
             return None
+
+    async def wait_for_annotated(self, carpark_id: str) -> tuple[DetectionResult, float] | None:
+        """Poll for the picture another pod is drawing, as ``wait_for`` does for counts.
+
+        The pod holding the lock publishes the count and its picture together, so this waits for
+        both. It stops as soon as they appear, or as soon as the lock is gone without them (the
+        owner failed, or published a count without a picture), or after ``wait_seconds``. On None
+        the caller draws the picture itself.
+        """
+        deadline = time.monotonic() + self.wait_seconds
+        while self.available and time.monotonic() < deadline:
+            await asyncio.sleep(self.poll_seconds)
+            try:
+                async with self.client.pipeline(transaction=False) as pipe:
+                    pipe.mget([self._count_key(carpark_id), self._image_key(carpark_id)])
+                    pipe.exists(self._lock_key(carpark_id))
+                    (count, image), held = await pipe.execute()
+            except Exception as exc:                                  # noqa: BLE001
+                self._failed("wait_annotated", exc)
+                break
+            if (found := self._annotated(count, image)) is not None:
+                self.image_waited_hits += 1
+                return found
+            if not held:
+                break
+        self.image_wait_gave_up += 1
+        return None
 
     # ------------------------------------------------------------------ locks
     async def claim(self, carpark_ids: list[str]) -> tuple[list[str], list[str]]:
@@ -250,8 +286,10 @@ class SharedCountCache:
 
     def stats(self) -> dict:
         return {"enabled": True, "available": self.available, "hits": self.hits, "misses": self.misses,
-                "locks_won": self.locks_won, "locks_lost": self.locks_lost, "waited_hits": self.waited_hits, "image_hits": self.image_hits,
-                "wait_gave_up": self.wait_gave_up, "errors": self.errors}
+                "locks_won": self.locks_won, "locks_lost": self.locks_lost, "waited_hits": self.waited_hits,
+                "image_hits": self.image_hits,
+                "wait_gave_up": self.wait_gave_up, "image_waited_hits": self.image_waited_hits,
+                "image_wait_gave_up": self.image_wait_gave_up, "errors": self.errors}
 
 
 def build_shared_cache(settings) -> SharedCountCache | None:

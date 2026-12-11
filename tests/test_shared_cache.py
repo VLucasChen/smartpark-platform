@@ -296,3 +296,96 @@ async def test_without_a_shared_cache_rankings_do_not_draw(images):
     pod = make_pod(images)
     await ask_for_everything(pod, "u1")
     assert len(pod.annotation_cache) == 0
+
+
+# ---------------------------------------------------------------- pictures take the lock too
+# On GKE, before these, pictures were 80% to 84% of the detection left with sharing on
+# (results/shared-cache/): a picture request that found no picture drew its own, on every pod
+# asked and for every concurrent request on one pod.
+async def test_concurrent_pictures_on_one_pod_are_drawn_once(images):
+    pod = make_pod(images, delay=0.05)                         # no Redis: single-flight alone
+    cid = pod.registry.sample(1)[0].carpark_id
+    outs = await asyncio.gather(*(pod.annotate(cid) for _ in range(8)))
+    assert pod.annotate_inferences == 1 and pod.detector.total_images == 1
+    assert len({o.detection.annotated_jpeg_b64 for o in outs}) == 1
+    assert pod.stats()["annotate_joined"] == 7 and pod._pending_annotate == {}
+
+
+async def test_concurrent_pictures_across_pods_are_drawn_once(images, server):
+    pods = [make_pod(images, server, f"pod-{i}", delay=0.05) for i in range(3)]
+    cid = pods[0].registry.sample(1)[0].carpark_id
+    outs = await asyncio.gather(*(p.annotate(cid) for p in pods for _ in range(4)))
+    assert inferred(*pods) == 1                                # was up to 12
+    assert len({o.detection.annotated_jpeg_b64 for o in outs}) == 1
+    assert len({o.detection.available_spaces for o in outs}) == 1
+    assert sum(p.shared.stats()["image_waited_hits"] for p in pods) == 2
+    # Every pod now ranks with the count behind the picture it served.
+    assert {p.detection_cache.get(cid).available_spaces for p in pods} == {outs[0].detection.available_spaces}
+
+
+async def test_a_picture_waits_for_a_ranking_detecting_the_car_park_on_another_pod(images, server):
+    ranking = make_pod(images, server, "ranking", delay=0.05)
+    picture = make_pod(images, server, "picture")
+    first = asyncio.create_task(ask_for_everything(ranking, "u1"))
+    await asyncio.sleep(0.05)                                  # the ranking pod holds every lock
+    cid = ranking.registry.sample(1)[0].carpark_id
+    out = await picture.annotate(cid)
+    await first
+    assert picture.detector.total_images == 0 and out.cached is True
+    assert out.detection.annotated_jpeg_b64 == ranking.annotation_cache.get(cid).annotated_jpeg_b64
+
+
+async def test_a_failed_picture_releases_its_lock_so_others_stop_waiting(images, server, monkeypatch):
+    broken = make_pod(images, server, "broken")
+    waiting = make_pod(images, server, "waiting", wait_seconds=5)
+
+    async def no_photo(cp):
+        await asyncio.sleep(0.1)
+        raise CameraError("camera offline")
+    monkeypatch.setattr(broken.camera, "take_photo", no_photo)
+
+    cid = broken.registry.sample(1)[0].carpark_id
+    first = asyncio.create_task(broken.annotate(cid))
+    await asyncio.sleep(0.03)
+    t0 = time.monotonic()
+    out = await waiting.annotate(cid)
+    with pytest.raises(CameraError):
+        await first
+    assert time.monotonic() - t0 < 1                           # not the 5 s wait
+    assert out.cached is False and waiting.annotate_inferences == 1
+    assert waiting.shared.stats()["image_wait_gave_up"] == 1
+    client = fakeredis.FakeAsyncRedis(server=server)
+    assert await client.keys("smartpark:lock:*") == []
+
+
+async def test_a_shed_picture_releases_its_lock(images, server):
+    from app.services.parking import ServiceOverloaded
+    pod = make_pod(images, server, "full")
+    pod._admitted = pod.settings.inference_queue_limit
+    cid = pod.registry.sample(1)[0].carpark_id
+    with pytest.raises(ServiceOverloaded):
+        await pod.annotate(cid)
+    assert await fakeredis.FakeAsyncRedis(server=server).keys("smartpark:lock:*") == []
+    assert pod._pending_annotate == {}
+
+
+async def test_a_picture_request_survives_the_one_it_joined_being_cancelled(images):
+    pod = make_pod(images, delay=0.2)
+    cid = pod.registry.sample(1)[0].carpark_id
+    owner = asyncio.create_task(asyncio.wait_for(pod.annotate(cid), timeout=0.05))   # its deadline is short
+    await asyncio.sleep(0.01)
+    joiner = asyncio.create_task(pod.annotate(cid))
+    with pytest.raises(TimeoutError):
+        await owner
+    out = await joiner                                         # drew it itself instead of failing
+    assert out.detection.annotated_jpeg_b64 and pod._pending_annotate == {}
+
+
+async def test_with_redis_down_pictures_are_still_drawn_once_per_pod(images):
+    class Down:
+        def __getattr__(self, name):
+            raise ConnectionError("redis down")
+    pod = make_pod(images, client=Down(), delay=0.05)
+    cid = pod.registry.sample(1)[0].carpark_id
+    outs = await asyncio.gather(*(pod.annotate(cid) for _ in range(4)))
+    assert pod.annotate_inferences == 1 and all(o.detection.annotated_jpeg_b64 for o in outs)
