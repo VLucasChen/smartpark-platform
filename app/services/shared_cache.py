@@ -133,7 +133,11 @@ class SharedCountCache:
         value = json.dumps({"free": det.available_spaces, "occupied": det.occupied_spaces,
                             "confidence": det.confidence_score, "at": time.time(), "frame": frame})
         try:
-            async with self.client.pipeline(transaction=False) as pipe:
+            # A transaction (MULTI/EXEC), so the count and its picture are written with nothing in
+            # between. Without one, two pods publishing the same car park at once (a waiter that gave
+            # up, an expired lock) could interleave and leave one pod's count with the other's picture.
+            # The frame id would still catch that, but the picture would then go unused.
+            async with self.client.pipeline(transaction=True) as pipe:
                 pipe.set(self._count_key(carpark_id), value, px=px)
                 if det.annotated_jpeg_b64:
                     pipe.set(self._image_key(carpark_id), json.dumps({"frame": frame, "jpeg_b64": det.annotated_jpeg_b64}),

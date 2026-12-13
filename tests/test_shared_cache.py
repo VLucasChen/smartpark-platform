@@ -14,7 +14,7 @@ from PIL import Image
 
 from app.config import Settings
 from app.services.camera import CameraError, CameraService
-from app.services.detector import FakeDetector
+from app.services.detector import DetectionResult, FakeDetector
 from app.services.parking import ParkingService
 from app.services.registry import CarParkRegistry
 from app.services.shared_cache import SharedCountCache
@@ -162,6 +162,22 @@ async def test_a_pod_can_only_release_its_own_lock(server):
     assert await client.get("smartpark:lock:X") == b"pod-a"
     await a.release(["X"])
     assert await client.get("smartpark:lock:X") is None
+
+
+async def test_a_count_and_its_picture_are_published_in_one_transaction(server):
+    # Two pods publishing one car park at once must not leave one's count with the other's picture.
+    client = fakeredis.FakeAsyncRedis(server=server)
+    pipelines = []
+    real = client.pipeline
+    client.pipeline = lambda transaction=True, **kw: pipelines.append(transaction) or real(transaction, **kw)
+    a = SharedCountCache(client, 5, 5, 1, owner="pod-a")
+    b = SharedCountCache(client, 5, 5, 1, owner="pod-b")
+    await asyncio.gather(a.put("X", DetectionResult(3, 7, 0.9, 0.0, "pic-a")),
+                         b.put("X", DetectionResult(9, 1, 0.9, 0.0, "pic-b")))
+    assert pipelines == [True, True]
+    count = json.loads(await client.get("smartpark:count:X"))
+    image = json.loads(await client.get("smartpark:image:X"))
+    assert count["frame"] == image["frame"]
 
 
 # ---------------------------------------------------------------- Redis is never required
