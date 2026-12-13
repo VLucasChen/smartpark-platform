@@ -135,6 +135,7 @@ class ParkingService:
         owned = list(mine)                                # the futures this request must settle
         if mine:
             claimed: list[str] = []
+            reclaimed: list[str] = []         # locks taken over from a pod that failed, while waiting
             try:
                 theirs: list[tuple[CarPark, asyncio.Future]] = []
                 if self.shared is not None:
@@ -159,7 +160,8 @@ class ParkingService:
 
                 # Wait for the other pods while detecting this pod's share. If this pod's part fails
                 # (shed, deadline), stop waiting too rather than leave a task polling Redis.
-                waiting = asyncio.ensure_future(self._await_other_pods(theirs, results)) if theirs else None
+                waiting = (asyncio.ensure_future(self._await_other_pods(theirs, results, reclaimed))
+                           if theirs else None)
                 try:
                     f1, ms1 = await self._run_local(mine, results)
                 except BaseException:
@@ -178,6 +180,7 @@ class ParkingService:
                     _fail_single_flight(fut, exc)
                 raise
             finally:
+                claimed = claimed + reclaimed
                 if self.shared is not None and claimed:
                     # Publishing a count already released its lock. Free the rest (a failed photo
                     # or inference) at once, so other pods stop waiting for a result that will not
@@ -203,11 +206,13 @@ class ParkingService:
         return results, failed, inference_ms
 
     async def _await_other_pods(self, theirs: list[tuple[CarPark, asyncio.Future]],
-                                results: dict[CarPark, DetectionResult]) -> list[tuple[CarPark, asyncio.Future]]:
-        """Wait for counts another pod is detecting; return the ones that did not arrive."""
+                                results: dict[CarPark, DetectionResult],
+                                reclaimed: list[str]) -> list[tuple[CarPark, asyncio.Future]]:
+        """Wait for counts another pod is detecting; return the ones that did not arrive. Car parks
+        whose lock this pod took over while waiting are appended to ``reclaimed``."""
         if not theirs:
             return []
-        found = await self.shared.wait_for([cp.carpark_id for cp, _ in theirs])
+        found = await self.shared.wait_for([cp.carpark_id for cp, _ in theirs], reclaimed)
         missing = []
         for cp, fut in theirs:
             if cp.carpark_id in found:
@@ -332,8 +337,11 @@ class ParkingService:
             # photographs and detects it. The others wait for the count and picture it publishes.
             won, _ = await self.shared.claim([carpark_id])
             claimed = bool(won)
-            if not claimed and (found := await self.shared.wait_for_annotated(carpark_id)) is not None:
-                return self._adopt_annotated(cp, *found)
+            if not claimed:
+                # On (None, True) the owner failed and this pod took its lock: draw under it.
+                found, claimed = await self.shared.wait_for_annotated(carpark_id)
+                if found is not None:
+                    return self._adopt_annotated(cp, *found)
         released = False
         try:
             # Draw on the frame behind the current count when there is one, so the image and the

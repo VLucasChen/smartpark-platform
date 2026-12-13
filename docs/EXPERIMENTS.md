@@ -321,7 +321,9 @@ that, it reads Redis, then takes the same per-car-park lock as rankings; a pod t
 for the winner's picture and draws its own if the lock goes without one, the 15 s run out or Redis fails. A lock
 is released at once when the drawing fails or the request is shed. Seven unit tests cover it
 (`tests/test_shared_cache.py`); four of them fail on the code before it for what it did, and the other three test
-paths it did not have.
+paths it did not have. After these runs, a pod that sees a lock go without its result, for a picture or a count,
+takes the lock before drawing or detecting instead of going ahead without it. Before, it could duplicate the work
+of a pod retrying the failed one; a unit test caught that on CI. This was not re-measured on GKE.
 
 **Method.** One cluster, as for section 6's eight-pod pair: eight pods with Redis, 400 to 3,000 users, twice, once
 on the image of section 6 (`v15`) and once on one with the lock (`v16`). Nothing else differs.

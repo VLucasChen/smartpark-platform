@@ -63,9 +63,11 @@ class SharedCountCache:
         self.locks_lost = 0
         self.waited_hits = 0
         self.wait_gave_up = 0
+        self.wait_reclaimed = 0       # car parks whose lock was released without a count, then taken here
         self.image_hits = 0
         self.image_waited_hits = 0
         self.image_wait_gave_up = 0
+        self.image_wait_reclaimed = 0
         self.errors = 0
 
     # ------------------------------------------------------------------ keys
@@ -185,13 +187,15 @@ class SharedCountCache:
         except (ValueError, KeyError, TypeError):
             return None
 
-    async def wait_for_annotated(self, carpark_id: str) -> tuple[DetectionResult, float] | None:
+    async def wait_for_annotated(self, carpark_id: str) -> tuple[tuple[DetectionResult, float] | None, bool]:
         """Poll for the picture another pod is drawing, as ``wait_for`` does for counts.
 
-        The pod holding the lock publishes the count and its picture together, so this waits for
-        both. It stops as soon as they appear, or as soon as the lock is gone without them (the
-        owner failed, or published a count without a picture), or after ``wait_seconds``. On None
-        the caller draws the picture itself.
+        Returns ``(picture, claimed)``. The pod holding the lock publishes the count and its picture
+        together, so this waits for both and returns them. If the lock is gone without them (the
+        owner failed, or published a count without a picture), this pod takes the lock itself and
+        returns ``(None, True)``: the caller then draws under it. If another pod took the lock
+        first, it waits for that one. After ``wait_seconds`` it returns ``(None, False)`` and the
+        caller draws without the lock, so a slow owner delays a request by at most the wait.
         """
         deadline = time.monotonic() + self.wait_seconds
         while self.available and time.monotonic() < deadline:
@@ -206,11 +210,16 @@ class SharedCountCache:
                 break
             if (found := self._annotated(count, image)) is not None:
                 self.image_waited_hits += 1
-                return found
+                return found, False
             if not held:
-                break
+                # Taking the lock, not drawing without it: otherwise this pod and one retrying the
+                # failed drawing could both draw it.
+                won, _ = await self.claim([carpark_id])
+                if won:
+                    self.image_wait_reclaimed += 1
+                    return None, True
         self.image_wait_gave_up += 1
-        return None
+        return None, False
 
     # ------------------------------------------------------------------ locks
     async def claim(self, carpark_ids: list[str]) -> tuple[list[str], list[str]]:
@@ -245,14 +254,18 @@ class SharedCountCache:
         except Exception as exc:                                      # noqa: BLE001
             self._failed("release", exc)
 
-    async def wait_for(self, carpark_ids: list[str]) -> dict[str, tuple[DetectionResult, float]]:
+    async def wait_for(self, carpark_ids: list[str], reclaimed: list[str]) -> dict[str, tuple[DetectionResult, float]]:
         """Poll for counts another pod is producing.
 
-        Stops waiting for a car park as soon as its count appears, or as soon as its lock is gone
-        without a count (the owner failed and released it), or after ``wait_seconds``. Whatever is
-        not returned, the caller detects itself.
+        Stops waiting for a car park as soon as its count appears. If its lock is gone without a
+        count (the owner failed and released it), this pod takes the lock itself and appends the car
+        park to ``reclaimed``; if another pod took it first, it waits for that one. After
+        ``wait_seconds`` it stops. Whatever is not returned, the caller detects itself, under the
+        lock for the ones in ``reclaimed``. ``reclaimed`` is the caller's list, filled as each lock
+        is taken, so the caller can release them even if this wait is cancelled.
         """
         found: dict[str, tuple[DetectionResult, float]] = {}
+        taken = len(reclaimed)
         pending = list(carpark_ids)
         deadline = time.monotonic() + self.wait_seconds
         while pending and self.available and time.monotonic() < deadline:
@@ -267,6 +280,7 @@ class SharedCountCache:
                 self._failed("wait", exc)
                 break
             still = []
+            released = []
             now = time.time()
             for cid, value, held in zip(pending, raw, locked, strict=True):
                 if value is not None:
@@ -277,11 +291,17 @@ class SharedCountCache:
                         continue
                     except (ValueError, KeyError, TypeError):
                         pass
-                if held:
-                    still.append(cid)
+                (still if held else released).append(cid)
+            if released:
+                # As in wait_for_annotated: take the lock rather than detect without it.
+                won, lost = await self.claim(released)
+                reclaimed += won
+                still += lost
             pending = still
+        taken = len(reclaimed) - taken
         self.waited_hits += len(found)
-        self.wait_gave_up += len(carpark_ids) - len(found)
+        self.wait_reclaimed += taken
+        self.wait_gave_up += len(carpark_ids) - len(found) - taken
         return found
 
     async def aclose(self) -> None:
@@ -292,8 +312,9 @@ class SharedCountCache:
         return {"enabled": True, "available": self.available, "hits": self.hits, "misses": self.misses,
                 "locks_won": self.locks_won, "locks_lost": self.locks_lost, "waited_hits": self.waited_hits,
                 "image_hits": self.image_hits,
-                "wait_gave_up": self.wait_gave_up, "image_waited_hits": self.image_waited_hits,
-                "image_wait_gave_up": self.image_wait_gave_up, "errors": self.errors}
+                "wait_gave_up": self.wait_gave_up, "wait_reclaimed": self.wait_reclaimed,
+                "image_waited_hits": self.image_waited_hits, "image_wait_gave_up": self.image_wait_gave_up,
+                "image_wait_reclaimed": self.image_wait_reclaimed, "errors": self.errors}
 
 
 def build_shared_cache(settings) -> SharedCountCache | None:
