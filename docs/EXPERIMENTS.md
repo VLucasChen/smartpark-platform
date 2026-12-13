@@ -264,7 +264,7 @@ results across pods.
 The design was checked on a laptop first, where it cut detection work 5.5 times and losing Redis cost no
 requests ([`results/shared-cache-local/`](../results/shared-cache-local/)). The two versions before it, and
 why they did not work, are kept there. 19 unit tests, most of them against an in-memory Redis, covered this
-version (`tests/test_shared_cache.py`, which has 29 with sections 7 and 8).
+version (`tests/test_shared_cache.py`, which now has 34 with sections 7 and 8 and the fixes after them).
 
 **Method.** `scripts/10_shared_cache.sh`, on GKE with the project's model, one Redis pod (500m CPU) and the
 in-cluster Locust of section 1. Two pairs:

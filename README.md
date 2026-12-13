@@ -161,6 +161,11 @@ What it found, with the evidence and the criteria in [docs/EXPERIMENTS.md](docs/
 - **Requests that share a failed picture now retry it once.** With single-flight, one failed camera fetch failed
   every picture request waiting on it. Letting those requests retry once, together, cut picture 502s per picture
   request by 43%, at the price of slower pictures (95th percentile 4.5 to 6.2 s).
+- **CI then caught races in the lock, now closed.** A pod that saw a lock released without a result went ahead
+  without the lock, so it and a pod retrying the failed work could both do it. One unit test hit that ordering on
+  every CI run while passing locally. A waiting pod now takes the released lock first. A pod also reads the result
+  again in the transaction that takes the lock, so one published just before is used, not computed again, and a
+  count and its picture are written in one transaction. These came after the GKE runs and were not re-measured there.
 
 The mistakes I made and corrected along the way, including a validator that rejected two runs for the wrong reason, are
 in [docs/POSTMORTEMS.md](docs/POSTMORTEMS.md). [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) also covers the duplicated detector work
