@@ -22,8 +22,8 @@ What is shared, and what is not:
   ``lock_seconds``.
 
 Redis is an accelerator, never a dependency. Every call has a short timeout, and after an
-error the cache stops calling Redis for ``backoff_seconds``. While it is down a pod behaves
-exactly as it did before this module existed: it detects every car park itself.
+error the cache stops calling Redis for ``backoff_seconds``. While it is down a pod works alone,
+as it does with no Redis configured: it detects every car park itself, from its own caches.
 """
 
 import asyncio

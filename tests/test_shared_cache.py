@@ -359,10 +359,14 @@ async def test_with_a_shared_cache_a_detected_count_comes_with_its_picture(image
     assert (await a.annotate(a.registry.sample(1)[0].carpark_id)).cached is True
 
 
-async def test_without_a_shared_cache_rankings_do_not_draw(images):
+async def test_without_a_shared_cache_rankings_still_draw(images):
+    # Drawing costs a few percent of an inference; a picture asked for later costs a whole one.
     pod = make_pod(images)
     await ask_for_everything(pod, "u1")
-    assert len(pod.annotation_cache) == 0
+    assert len(pod.annotation_cache) == NUM
+    out = await pod.annotate(pod.registry.sample(1)[0].carpark_id)
+    assert out.cached is True and out.detection.annotated_jpeg_b64
+    assert inferred(pod) == NUM                                # no inference for the picture
 
 
 # ---------------------------------------------------------------- pictures take the lock too

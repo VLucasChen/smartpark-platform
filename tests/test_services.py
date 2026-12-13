@@ -202,8 +202,10 @@ async def test_a_new_count_retires_the_annotation_of_the_old_frame(svc):
     svc.detection_cache.discard("CBD_001")          # the count expires; a new frame arrives
     await svc._detect_many([svc.registry.get("CBD_001")])
     b = await svc.annotate("CBD_001")
-    assert b.cached is False, "the annotation of the previous frame must not outlive it"
-    assert a is not b
+    # The new detection drew its own picture, which replaced the old frame's.
+    assert b.detection is not a.detection, "the annotation of the previous frame must not outlive it"
+    assert b.detection is svc.annotation_cache.get("CBD_001")
+    assert b.detection.available_spaces == svc.detection_cache.get("CBD_001").available_spaces
 
 
 @pytest.mark.asyncio

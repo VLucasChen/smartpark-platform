@@ -274,12 +274,17 @@ class ParkingService:
                         images.append(img)
                 ok = usable
             if ok:
-                # With a shared cache, draw the picture in the same pass and publish it with the count,
-                # so every shared count comes with the picture of its own frame. Measured locally with
-                # three replicas: without this, pods that had a count but not its frame took new
-                # photos to draw it, and annotate stayed 195 of 284 inferences.
-                draw = self.shared is not None and self.shared.available
-                dets = await self.detector.predict_batch(images, annotate=draw, hold=hold)
+                # Draw the picture in the same pass. With a shared cache it is published with the count,
+                # so every shared count comes with the picture of its own frame (measured locally with
+                # three replicas: without this, pods that had a count but not its frame took new photos
+                # to draw it, and annotate stayed 195 of 284 inferences). Without one it still pays:
+                # drawing, JPEG and base64 cost about 4% to 5% of an inference (21 ms against 389 ms on
+                # one e2-standard-4 core, the GKE node type, imgsz 448, 1280x720 photos; 29 ms against
+                # 776 ms under a 1-CPU quota), while a picture asked for later on an undrawn frame costs
+                # a whole inference. Drawing wins once a car park's picture is asked for in more than
+                # about 5% of its cache lifetimes. It adds about 0.4 to 0.6 s of CPU to a 20-car-park
+                # ranking.
+                dets = await self.detector.predict_batch(images, annotate=True, hold=hold)
                 for (cp, fut, photo), det in zip(ok, dets, strict=True):
                     inference_ms += det.inference_ms
                     self._store(cp, det, photo.data)
