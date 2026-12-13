@@ -68,6 +68,7 @@ class SharedCountCache:
         self.image_waited_hits = 0
         self.image_wait_gave_up = 0
         self.image_wait_reclaimed = 0
+        self.late_hits = 0            # results published between a pod's read and its lock: not run again
         self.errors = 0
 
     # ------------------------------------------------------------------ keys
@@ -110,19 +111,24 @@ class SharedCountCache:
         now = time.time()
         found: dict[str, tuple[DetectionResult, float]] = {}
         for cid, value in zip(carpark_ids, raw, strict=True):
-            if value is None:
-                continue
-            try:
-                d = json.loads(value)
-                left = self.ttl - (now - d["at"])
-                if left <= 0:
-                    continue
-                found[cid] = (DetectionResult(d["free"], d["occupied"], d["confidence"], 0.0), left)
-            except (ValueError, KeyError, TypeError):
-                continue                                              # a malformed entry is a miss
+            if (count := self._count(value, now)) is not None:
+                found[cid] = count
         self.hits += len(found)
         self.misses += len(carpark_ids) - len(found)
         return found
+
+    def _count(self, value, now: float) -> tuple[DetectionResult, float] | None:
+        """Parse a stored count into ``(result, seconds_left)``; None if absent, expired or malformed."""
+        if value is None:
+            return None
+        try:
+            d = json.loads(value)
+            left = self.ttl - (now - d["at"])
+            if left <= 0:
+                return None
+            return DetectionResult(d["free"], d["occupied"], d["confidence"], 0.0), left
+        except (ValueError, KeyError, TypeError):
+            return None                                               # a malformed entry is a miss
 
     # ------------------------------------------------------------------ writes
     async def put(self, carpark_id: str, det: DetectionResult) -> str | None:
@@ -214,7 +220,10 @@ class SharedCountCache:
             if not held:
                 # Taking the lock, not drawing without it: otherwise this pod and one retrying the
                 # failed drawing could both draw it.
-                won, _ = await self.claim([carpark_id])
+                won, found = await self.claim_annotated(carpark_id)
+                if found is not None:
+                    self.image_waited_hits += 1
+                    return found, False
                 if won:
                     self.image_wait_reclaimed += 1
                     return None, True
@@ -222,24 +231,71 @@ class SharedCountCache:
         return None, False
 
     # ------------------------------------------------------------------ locks
-    async def claim(self, carpark_ids: list[str]) -> tuple[list[str], list[str]]:
+    async def claim(self, carpark_ids: list[str],
+                    found: dict[str, tuple[DetectionResult, float]] | None = None) -> tuple[list[str], list[str]]:
         """Split car parks into ``(mine, theirs)``: the ones this pod should detect, and the ones
-        another pod is already detecting. With Redis down, every car park is this pod's."""
+        another pod is already detecting. With Redis down, every car park is this pod's.
+
+        With ``found``, the counts are read in the same transaction as the locks are taken. A count
+        can be published between the caller's last read and this call (its owner then releases the
+        lock, so this pod would win it and detect again). A car park whose count is there goes
+        into ``found`` instead of ``mine``, and its lock is released at once.
+        """
         if not carpark_ids or not self.available:
             return list(carpark_ids), []
         try:
-            async with self.client.pipeline(transaction=False) as pipe:
+            async with self.client.pipeline(transaction=found is not None) as pipe:
                 for cid in carpark_ids:
                     pipe.set(self._lock_key(cid), self.owner, nx=True, px=int(self.lock_seconds * 1000))
-                won = await pipe.execute()
+                if found is not None:
+                    pipe.mget([self._count_key(c) for c in carpark_ids])
+                    *won, raw = await pipe.execute()
+                else:
+                    won = await pipe.execute()
         except Exception as exc:                                      # noqa: BLE001
             self._failed("claim", exc)
             return list(carpark_ids), []
         mine = [c for c, ok in zip(carpark_ids, won, strict=True) if ok]
         theirs = [c for c, ok in zip(carpark_ids, won, strict=True) if not ok]
+        if found is not None:
+            now = time.time()
+            late = {c: n for c, value, ok in zip(carpark_ids, raw, won, strict=True)
+                    if ok and (n := self._count(value, now)) is not None}
+            if late:
+                found.update(late)
+                mine = [c for c in mine if c not in late]
+                self.late_hits += len(late)
+                await self.release(list(late))
         self.locks_won += len(mine)
         self.locks_lost += len(theirs)
         return mine, theirs
+
+    async def claim_annotated(self, carpark_id: str) -> tuple[bool, tuple[DetectionResult, float] | None]:
+        """``claim`` for a picture: take the lock and read the count and picture in one transaction.
+
+        Returns ``(won, picture)``. If the picture of the current count is already there, it is
+        returned, the lock is released at once and ``won`` is False.
+        """
+        if not self.available:
+            return True, None
+        try:
+            async with self.client.pipeline(transaction=True) as pipe:
+                pipe.set(self._lock_key(carpark_id), self.owner, nx=True, px=int(self.lock_seconds * 1000))
+                pipe.mget([self._count_key(carpark_id), self._image_key(carpark_id)])
+                won, (count, image) = await pipe.execute()
+        except Exception as exc:                                      # noqa: BLE001
+            self._failed("claim", exc)
+            return True, None
+        if (found := self._annotated(count, image)) is not None:
+            if won:
+                self.late_hits += 1
+                await self.release([carpark_id])
+            return False, found
+        if won:
+            self.locks_won += 1
+        else:
+            self.locks_lost += 1
+        return bool(won), None
 
     async def release(self, carpark_ids: list[str]) -> None:
         """Give up locks without publishing a count, so waiting pods stop waiting at once
@@ -283,18 +339,15 @@ class SharedCountCache:
             released = []
             now = time.time()
             for cid, value, held in zip(pending, raw, locked, strict=True):
-                if value is not None:
-                    try:
-                        d = json.loads(value)
-                        found[cid] = (DetectionResult(d["free"], d["occupied"], d["confidence"], 0.0),
-                                      max(self.ttl - (now - d["at"]), 0.001))
-                        continue
-                    except (ValueError, KeyError, TypeError):
-                        pass
+                if (count := self._count(value, now)) is not None:
+                    found[cid] = count
+                    continue
                 (still if held else released).append(cid)
             if released:
                 # As in wait_for_annotated: take the lock rather than detect without it.
-                won, lost = await self.claim(released)
+                late: dict[str, tuple[DetectionResult, float]] = {}
+                won, lost = await self.claim(released, late)
+                found.update(late)
                 reclaimed += won
                 still += lost
             pending = still
@@ -314,7 +367,8 @@ class SharedCountCache:
                 "image_hits": self.image_hits,
                 "wait_gave_up": self.wait_gave_up, "wait_reclaimed": self.wait_reclaimed,
                 "image_waited_hits": self.image_waited_hits, "image_wait_gave_up": self.image_wait_gave_up,
-                "image_wait_reclaimed": self.image_wait_reclaimed, "errors": self.errors}
+                "image_wait_reclaimed": self.image_wait_reclaimed, "late_hits": self.late_hits,
+                "errors": self.errors}
 
 
 def build_shared_cache(settings) -> SharedCountCache | None:
