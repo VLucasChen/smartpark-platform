@@ -148,6 +148,26 @@ async def test_a_failed_detection_releases_its_locks_so_others_stop_waiting(imag
     await first
     assert time.monotonic() - t0 < 1                           # not the 5 s wait
     assert waiting.detector.total_images == NUM                # it detected them itself
+    assert waiting.shared.stats()["wait_reclaimed"] == NUM     # under the locks the broken pod released
+    client = fakeredis.FakeAsyncRedis(server=server)
+    assert await client.keys("smartpark:lock:*") == []
+
+
+async def test_pods_waiting_on_a_failed_detection_detect_it_once_between_them(images, server, monkeypatch):
+    # Both see the lock released without a count. Before, each detected every car park itself.
+    broken = make_pod(images, server, "broken")
+    waiters = [make_pod(images, server, f"waiting-{i}", wait_seconds=5) for i in range(2)]
+
+    async def no_photo(cp):
+        await asyncio.sleep(0.1)
+        raise CameraError("camera offline")
+    monkeypatch.setattr(broken.camera, "take_photo", no_photo)
+
+    first = asyncio.create_task(ask_for_everything(broken, "u1"))
+    await asyncio.sleep(0.03)
+    await asyncio.gather(*(ask_for_everything(w, f"u{i + 2}") for i, w in enumerate(waiters)))
+    await first
+    assert inferred(*waiters) == NUM                           # one of them took each lock; not 2 x NUM
     client = fakeredis.FakeAsyncRedis(server=server)
     assert await client.keys("smartpark:lock:*") == []
 
@@ -369,7 +389,8 @@ async def test_a_failed_picture_releases_its_lock_so_others_stop_waiting(images,
         await first
     assert time.monotonic() - t0 < 1                           # not the 5 s wait
     assert out.cached is False and waiting.annotate_inferences == 1
-    assert waiting.shared.stats()["image_wait_gave_up"] == 1
+    stats = waiting.shared.stats()
+    assert stats["image_wait_reclaimed"] == 1 and stats["image_wait_gave_up"] == 0   # took the lock, then drew
     client = fakeredis.FakeAsyncRedis(server=server)
     assert await client.keys("smartpark:lock:*") == []
 
@@ -455,4 +476,25 @@ async def test_a_retried_picture_still_takes_the_shared_lock(images, server):
     outs = await asyncio.gather(*(p.annotate(cid) for p in pods for _ in range(3)), return_exceptions=True)
     assert sum(isinstance(o, Exception) for o in outs) <= 1
     assert inferred(*pods) == 1                                # the retry did not add a second drawing
+    assert await fakeredis.FakeAsyncRedis(server=server).keys("smartpark:lock:*") == []
+
+
+async def test_a_retry_and_a_pod_waiting_on_the_failed_picture_draw_it_once(images, server):
+    # The pod waiting on the failed drawing sees its lock released while the owner's pod retries.
+    # Before, it drew without the lock and the retry took the free lock: two drawings. A short
+    # delay before the retry makes that ordering certain; it was what failed on CI.
+    pods = [make_pod(images, server, f"pod-{i}") for i in range(2)]
+    flaky_camera(pods[0], failures=1)
+    lookup, calls = pods[0].shared.get_annotated, []
+
+    async def slow_retry(cid):
+        calls.append(cid)
+        if len(calls) > 1:
+            await asyncio.sleep(0.01)
+        return await lookup(cid)
+    pods[0].shared.get_annotated = slow_retry
+    cid = pods[0].registry.sample(1)[0].carpark_id
+    outs = await asyncio.gather(*(p.annotate(cid) for p in pods for _ in range(3)), return_exceptions=True)
+    assert sum(isinstance(o, Exception) for o in outs) <= 1
+    assert inferred(*pods) == 1
     assert await fakeredis.FakeAsyncRedis(server=server).keys("smartpark:lock:*") == []
