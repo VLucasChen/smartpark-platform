@@ -256,7 +256,7 @@ Interactive mode: `locust -f locust/locustfile.py --host http://<LB-IP>` then op
 * **Four caches.** Per-car-park detection count (60 s TTL), per-(uuid, n) response (5 s), the
   camera frame behind each count (60 s), and the annotated image (60 s). Plus *single-flight*:
   concurrent misses for the same car park share one inference. The frame cache keeps the picture
-  and the ranking describing the same moment.
+  and the ranking describing the same moment, and a ranking draws the annotated image in the same pass.
   The 60 s came from measurement: at 10 s the hit rate is 47 % and the pod serves 3.65 req/s;
   at 60 s it is 93.7 % and 11.81 req/s.
 * **Load shedding.** Above `SMARTPARK_INFERENCE_QUEUE_LIMIT` in-flight batches the pod answers

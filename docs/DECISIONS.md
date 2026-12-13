@@ -111,6 +111,17 @@ still evidence; a single number the evidence cannot distinguish is not claimed a
 | Why 32 rather than 16 | This project's own service level is "failures at most 1 % and average at most 4 s". At 16 the failure rate is **3.0 %** and misses it; at 32 it is **0 %** and latency is still well inside 4 s |
 | **The defect** | The limit was not a limit. The slot was counted inside `predict_batch`, which runs after the photos are fetched and decoded, so every request arriving during those awaits read a counter that had not moved. Measured with a limit of 2 and 20 concurrent annotate calls: **in-flight peaked at 20 and nothing was shed**. The slot is now taken synchronously at admission and released in a `finally`; the same test now admits 2 and sheds 18 |
 
+### Draw the picture in every detection
+
+| | |
+|---|---|
+| Constraint | A ranking detects a car park's frame; opening that car park's picture later needs the same frame drawn on. If the ranking did not draw, the picture cost a second inference on that frame |
+| Chain | Drawing up front costs `d` on every detection; not drawing costs one inference `i` for each cache lifetime in which the picture is opened. Drawing wins when the share of lifetimes with a picture opened exceeds `d / i` |
+| Measured, on a VM, not in the pod | One `e2-standard-4` core, imgsz 448, 1280x720 frames: **d = 21 ms, i = 389 ms, 5.4 %**. Under Docker's 1-CPU quota: 29 ms against 776 ms, 3.8 %. Picture 272 KB base64 ([EXPERIMENTS.md](EXPERIMENTS.md), section 9) |
+| Why draw | Above about one opened picture in 20 cache lifetimes, drawing is cheaper. In the load test pictures are 2 of every 11 tasks, so at load almost every car park's picture is opened in every lifetime. With Redis, rankings already drew, so every shared count came with its picture |
+| Cost | About 0.4 to 0.6 s more CPU for a 20-car-park ranking, and up to 20 pictures of about 272 KB in the annotation cache |
+| Bounded, not unique | How often real drivers open a picture is unknown. If it is under about 5 %, not drawing is cheaper. Not load-tested |
+
 ### Single-flight de-duplication
 
 | | |

@@ -1,0 +1,12 @@
+# Serial-console output of the run, 2026-12-13 04:04 to 04:07 UTC, one e2-standard-4 VM in australia-southeast1-a,
+# image smartpark-api:v17, the project's model and camera images. Download and boot lines are omitted.
+BENCH mode cpus=1
+photos found 300 used 30 sizes [(1280, 720)]
+RESULT n=60 inference median 776 ms p10 709 p90 786
+RESULT draw+jpeg+b64 median 29.1 ms p10 19.5 p90 92.7 (3.8% of inference)
+RESULT b64 size median 272 KB
+BENCH mode cpuset=0
+photos found 300 used 30 sizes [(1280, 720)]
+RESULT n=60 inference median 389 ms p10 384 p90 395
+RESULT draw+jpeg+b64 median 20.9 ms p10 18.4 p90 28.0 (5.4% of inference)
+RESULT b64 size median 272 KB

@@ -3,7 +3,7 @@
 One page. The numbers below were measured on the real deployment (GKE, `e2-standard-4` nodes,
 Intel Xeon 2.20 GHz, 1 vCPU and 1.5 GiB per pod); the evidence for each is in
 [DECISIONS.md](DECISIONS.md) and `results/`. A few are calculated from the configuration rather than measured,
-and are marked as derived: the 0.33 and 0.67 images a second (car parks / TTL) and the three pods per node
+and are marked as derived: the 0.33 images a second (car parks / TTL) and the three pods per node
 (3167m of CPU left after kube-system, divided by 1000m a pod).
 
 ## The system
@@ -69,7 +69,9 @@ Photos are I/O, so they are awaited concurrently on the event loop. Inference is
 runs on a worker thread; on the event loop it would freeze every other request.
 
 `GET /api/annotate-carpark` draws on the frame behind the car park's current count when one is
-cached, so the image and the ranking always describe the same moment. The web client at `/` is
+cached, so the image and the ranking always describe the same moment. A ranking draws each picture in the same
+pass as its count, at about 5% of the inference, so a picture opened after a ranking is served from the cache
+without running the model again. The web client at `/` is
 three static files served by the same process: a schematic map, a ranked list with sort and filter, and the
 operations data. The API reference is at `/reference`.
 
@@ -89,9 +91,10 @@ pass and publishes the count and the picture under one frame id. Any Redis error
 
 | Decision | Why | Evidence |
 |---|---|---|
-| Cache detections for 60 s | Aims to bound the cost by *car parks / TTL* (derived, not measured: 0.33 images a second for 20 car parks, or at most 0.67 when each car park's annotated frame is detected as well, since the two caches expire separately) instead of *requests x 2n* | 10 s: 47% hit, 3.65 req/s. 60 s: 93.7%, 11.81 req/s (3.2x) |
+| Cache detections for 60 s | Aims to bound the cost by *car parks / TTL* (derived, not measured: 0.33 images a second for 20 car parks, since each detection draws the picture too) instead of *requests x 2n* | 10 s: 47% hit, 3.65 req/s. 60 s: 93.7%, 11.81 req/s (3.2x) |
 | 1 vCPU, requests = limits, 1 torch thread | The scheduler packs by requests; threads beyond the quota make the kernel throttle the container | 4 threads: 951 ms/img and 287 throttle events. 1 thread: 481 ms and 14 |
 | Chunk inference at 6 images | At imgsz 640, one 20-image pass needed about 2 GiB and was OOM-killed (exit 137); at 448 it is still near the limit | A separate test at imgsz 448, n=10: chunk 6 peaks at 851 MiB, chunk 20 at 1220 MiB and is slower |
+| Draw the picture in every detection | A picture opened later otherwise costs a second inference on the same frame | Drawing, JPEG and base64: 21 ms against 389 ms for the inference on one core of the node type, measured on a VM ([EXPERIMENTS.md](EXPERIMENTS.md), section 9) |
 | Shed above 32 in flight (503) | An unbounded queue turns overload into everyone timing out | Limit 16: 3.0% failures. Limit 32: 0% |
 | `imgsz` 448, confidence 0.40 | Cheapest input size that did not move the count; threshold chosen without labels, by agreement across resolutions | 448: 350 ms and 0.11% drift. 0.40: 0.04% disagreement |
 | Deep `/readyz`, refreshed in the background | A shallow probe keeps a dead model in rotation; awaiting inference in the probe evicts a busy pod | Argued from how the probe queues behind inference on a busy pod; not measured on the fixed build |

@@ -1,11 +1,11 @@
 # Experiments after the first benchmark
 
 The first benchmark ([DECISIONS.md](DECISIONS.md#what-the-first-laptop-generated-run-measured)) left three questions open, and testing them raised
-five more. This page records how each was tested and what came out, including where the answer is "not
+six more. This page records how each was tested and what came out, including where the answer is "not
 established". The criteria were written before the runs. Raw data is in [`results/incluster/`](../results/incluster/),
 [`results/liveness/`](../results/liveness/), [`results/ingress/`](../results/ingress/),
-[`results/shared-cache/`](../results/shared-cache/), [`results/annotate-lock/`](../results/annotate-lock/) and
-[`results/annotate-retry/`](../results/annotate-retry/).
+[`results/shared-cache/`](../results/shared-cache/), [`results/annotate-lock/`](../results/annotate-lock/),
+[`results/annotate-retry/`](../results/annotate-retry/) and [`results/draw-cost/`](../results/draw-cost/).
 
 **Summary.** The in-cluster load changed the picture. One pod meets the service level up to about 200 users,
 not 330. The first in-cluster runs at two, four and eight pods started too high to find their capacity, and at
@@ -19,7 +19,8 @@ baseline run on the same cluster, it raised four pods from 600 to 1,300 users an
 or 1,600 users, depending on how one marginal step is read. Annotated pictures were then most of the detection
 left; once they took the same lock (section 7), eight pods carried at least 2,600 users, and a later run found
 their limit at 3,200 to 3,600 (section 8). Letting requests that shared a failed picture retry it cut picture
-failures by 43% (section 8).
+failures by 43% (section 8). Drawing a picture costs about 5% of an inference, so rankings now draw every picture,
+with Redis or without (section 9).
 
 ## 1. What is the real capacity of 2, 4 and 8 pods?
 
@@ -396,6 +397,37 @@ level falling.
 - **Limits.** One run each, eight pods only, and the camera failures are the simulated cameras' own; a real
   camera that is down for longer would gain nothing from a retry.
 
+## 9. Should a ranking draw the pictures when there is no Redis?
+
+**Why it was open.** With Redis, a ranking drew each car park's picture in the same pass as the count, so the
+shared count came with its picture (section 6). Without Redis it did not, and opening a picture after a ranking
+ran the model a second time on the same frame.
+
+**Method.** `results/draw-cost/bench_draw.py`, in the service image under Docker on one `e2-standard-4` VM, the
+node type: 30 camera images (1280x720), each twice, at imgsz 448 and confidence 0.40, one torch thread. It times
+the inference and, separately, what annotating adds: drawing the boxes, JPEG at quality 80 and base64. Run once
+on one whole core and once under a 1-CPU quota. Not in a pod and not under load.
+
+**Criteria.** Drawing every time costs `d` per detection; not drawing costs an inference `i` in each cache
+lifetime in which the picture is opened. Drawing is worth it if `d / i` is small against how often pictures are
+opened.
+
+**Result** ([`results/draw-cost/`](../results/draw-cost/)).
+
+| | Inference, median | Drawing + JPEG + base64, median (p90) | Share |
+|---|---|---|---|
+| One whole core | 389 ms | 20.9 ms (28.0) | 5.4% |
+| 1-CPU quota | 776 ms | 29.1 ms (92.7) | 3.8% |
+
+- **Draw: yes.** Drawing first is cheaper once a car park's picture is opened in more than about 1 in 20 of its
+  60 s lifetimes. In the load test pictures are 2 of every 11 tasks, so at load nearly every picture is opened in
+  every lifetime. Rankings now draw whether or not Redis is configured.
+- **It costs** about 0.4 to 0.6 s more CPU per 20-car-park ranking, and up to 20 pictures of 272 KB held per pod.
+- **Not settled.** How often real drivers open a picture. The whole-core inference time is close to section 3's
+  351 ms in a pod; under Docker's quota it doubled, which section 3's pod under the same quota did not, and why
+  was not looked into. The effect on capacity was not load-tested. A first run at the library defaults (imgsz 640,
+  confidence 0.25) was discarded.
+
 ## Cost
 
 The cluster (five `e2-standard-4` nodes, about AUD 1.46 an hour including the management fee) ran from about
@@ -448,6 +480,11 @@ The run of section 7 took one cluster of six nodes on 11 December, made and dele
 section 8 took another six-node cluster, from 06:10 to 08:05 UTC: about **AUD 3.3**, plus about four minutes of
 Cloud Build. The leftover check after each found nothing but the project's default service account.
 
+The measurement of section 9 took one `e2-standard-4` VM for about ten minutes in all on 13 December, across
+two creations, each set to delete itself after at most 45 minutes: a few cents at the node rate. The first
+creation ran at the wrong input size and was discarded. Both were deleted by hand, and no instance or disk was
+left.
+
 ## What this changes
 
 - The first benchmark's table is a laptop measurement. Its one-pod row overstated capacity, and its
@@ -465,3 +502,5 @@ Cloud Build. The leftover check after each found nothing but the project's defau
   was later found at 3,200 to 3,600 (section 8). A retry for requests that share a failed picture cut picture
   failures by 43%, at the price of slower pictures (section 8). It is off by
   default (`SMARTPARK_REDIS_URL` empty), and the deployment does not yet include Redis. The layer-7 Ingress has not been measured with it.
+- A ranking now draws every picture, with Redis or without: drawing costs about 5% of an inference, and a
+  picture opened later otherwise cost a whole one (section 9). Its effect on capacity was not load-tested.

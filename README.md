@@ -40,7 +40,7 @@ answering hundreds of users at once depends on caching, load shedding, autoscali
 - Inference from 1019.9 to 471.1 ms per image, after finding that ultralytics silently reset the torch thread count.
 - Load-tested from inside the cluster: 200 to 1,000 users for 1 to 8 pods, with a validator that rejects unsound result sets.
 - Pod restarts under overload traced to the liveness probe and fixed by changing only the probe, confirmed by a controlled rerun.
-- An optional Redis cache shared across pods: detector work per request down 2.5 to 3x, and four pods from 600 to 1,300 users against a baseline on the same cluster.
+- An optional Redis cache shared across pods: detector work per request down 2.5 to 3x, four pods from 600 to 1,300 users against a baseline on the same cluster, and eight pods from 1,600 to at least 2,600 once annotated pictures took its lock.
 
 <p align="center">
   <img src="docs/images/detection.jpg" width="85%" alt="A car park seen from above, each bay boxed and labelled empty or occupied with a confidence score">
@@ -87,12 +87,12 @@ calls.
 
 ## Engineering decisions
 
-The numbers below were chosen by measuring alternatives on the deployed service, and the last two entries are design
-choices with the test or run that checks them; [DECISIONS.md](docs/DECISIONS.md) has the evidence for each.
+The numbers below were chosen by measuring alternatives on the deployed service, except where an entry says
+otherwise, and the last two entries are design choices with the test or run that checks them; [DECISIONS.md](docs/DECISIONS.md) has the evidence for each.
 
 - **Cache detections for 60 s.** Raising the detection TTL from 10 s to 60 s took the hit rate from 47% to 94% and
   throughput 3.2x on one pod. The design target is that the detector's work depends on *car parks / TTL*
-  rather than on traffic: 0.33 images a second for 20 car parks at 60 s, or at most 0.67 if each car park's annotated frame is detected as well.
+  rather than on traffic: 0.33 images a second for 20 car parks at 60 s, since each detection also draws the car park's picture.
 - **Share one inference between concurrent requests (single-flight).** Measured separately from the TTL: 12
   concurrent requests ran 8 inferences, against 24 without it.
 - **Shed load instead of queueing.** A limit of 16 in flight failed 3.0% of requests under load and 32 failed none. The
@@ -102,6 +102,11 @@ choices with the test or run that checks them; [DECISIONS.md](docs/DECISIONS.md)
 - **One vCPU, requests equal limits, one torch thread.** The scheduler packs pods by requests, so this fits exactly three
   pods per `e2-standard-4` node. Threads beyond the quota made the kernel throttle the container: 4 threads ran at
   951 ms per image with 287 throttle events, 1 thread at 481 ms with 14.
+- **Draw the picture in the same pass as the count.** Drawing the boxes, JPEG and base64 cost 21 ms against 389 ms
+  for the inference, about 5%, on one core of the node type (measured on a VM, not in the service). Without it,
+  opening a car park's picture ran the model again on the frame the ranking had just detected. Drawing first is
+  cheaper once a car park's picture is opened in more than about 1 in 20 cache lifetimes; it adds about 0.4 to
+  0.6 s of CPU to a 20-car-park ranking.
 - **Readiness that tests the model without blocking on it.** `/readyz` reports the result of a real forward pass that
   is refreshed in the background. A probe that waits for inference queues behind the user requests on a busy pod, can
   miss the kubelet's 3 s timeout, and would mark a healthy, busy pod as down
@@ -169,7 +174,7 @@ What it found, with the evidence and the criteria in [docs/EXPERIMENTS.md](docs/
 
 The mistakes I made and corrected along the way, including a validator that rejected two runs for the wrong reason, are
 in [docs/POSTMORTEMS.md](docs/POSTMORTEMS.md). [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) also covers the duplicated detector work
-across pods, the shared cache that removes it, and why ONNX Runtime and OpenVINO were not faster than PyTorch. Raw results are in `results/`.
+across pods, the shared cache that removes it, what drawing a picture costs against an inference, and why ONNX Runtime and OpenVINO were not faster than PyTorch. Raw results are in `results/`.
 
 ## Run it in two minutes
 
