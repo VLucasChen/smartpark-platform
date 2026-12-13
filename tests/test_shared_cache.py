@@ -172,6 +172,37 @@ async def test_pods_waiting_on_a_failed_detection_detect_it_once_between_them(im
     assert await client.keys("smartpark:lock:*") == []
 
 
+async def test_a_count_published_after_a_pod_read_redis_is_used_not_detected_again(images, server):
+    # The window between reading Redis and taking the lock: another pod publishes and releases its
+    # lock in it, so this pod wins the lock. Its read is made to miss to put it there for certain.
+    publisher, late = make_pod(images, server, "publisher"), make_pod(images, server, "late")
+    await ask_for_everything(publisher, "u1")                  # counts published, locks released
+
+    async def missed(ids):
+        return {}
+    late.shared.get_many = missed
+    await ask_for_everything(late, "u2")
+    assert late.detector.total_images == 0                     # read back with the locks, not detected
+    assert late.shared.stats()["late_hits"] == NUM
+    client = fakeredis.FakeAsyncRedis(server=server)
+    assert await client.keys("smartpark:lock:*") == []
+
+
+async def test_a_picture_published_after_a_pod_read_redis_is_used_not_drawn_again(images, server):
+    publisher, late = make_pod(images, server, "publisher"), make_pod(images, server, "late")
+    cid = publisher.registry.sample(1)[0].carpark_id
+    await publisher.annotate(cid)                              # count and picture published
+
+    async def missed(c):
+        return None
+    late.shared.get_annotated = missed
+    out = await late.annotate(cid)
+    assert out.cached is True and late.annotate_inferences == 0
+    assert late.shared.stats()["late_hits"] == 1
+    client = fakeredis.FakeAsyncRedis(server=server)
+    assert await client.keys("smartpark:lock:*") == []
+
+
 async def test_a_pod_can_only_release_its_own_lock(server):
     client = fakeredis.FakeAsyncRedis(server=server)
     a = SharedCountCache(client, 5, 5, 1, owner="pod-a")

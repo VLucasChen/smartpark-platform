@@ -151,12 +151,25 @@ class ParkingService:
                                 fut.set_result(det)
                         else:
                             rest.append((cp, fut))
-                    # 2. Of the rest, run only what no other pod is running.
-                    won, _ = await self.shared.claim([cp.carpark_id for cp, _ in rest])
+                    # 2. Of the rest, run only what no other pod is running. The counts are read again
+                    # with the locks, in one transaction: one published since step 1 is used, not
+                    # detected again.
+                    late: dict[str, tuple[DetectionResult, float]] = {}
+                    won, _ = await self.shared.claim([cp.carpark_id for cp, _ in rest], late)
                     claimed = won
                     won_set = set(won)
-                    mine = [(cp, f) for cp, f in rest if cp.carpark_id in won_set]
-                    theirs = [(cp, f) for cp, f in rest if cp.carpark_id not in won_set]
+                    mine, theirs = [], []
+                    for cp, fut in rest:
+                        if cp.carpark_id in late:
+                            det, left = late[cp.carpark_id]
+                            self._adopt(cp, det, left)
+                            results[cp] = det
+                            if not fut.done():
+                                fut.set_result(det)
+                        elif cp.carpark_id in won_set:
+                            mine.append((cp, fut))
+                        else:
+                            theirs.append((cp, fut))
 
                 # Wait for the other pods while detecting this pod's share. If this pod's part fails
                 # (shed, deadline), stop waiting too rather than leave a task polling Redis.
@@ -335,8 +348,11 @@ class ParkingService:
                 return self._adopt_annotated(cp, *found)
             # No picture to share: take the car park's lock, the one rankings take, so only one pod
             # photographs and detects it. The others wait for the count and picture it publishes.
-            won, _ = await self.shared.claim([carpark_id])
-            claimed = bool(won)
+            # The lock and a fresh read of the picture in one transaction: one published since the
+            # read above is used, not drawn again.
+            claimed, found = await self.shared.claim_annotated(carpark_id)
+            if found is not None:
+                return self._adopt_annotated(cp, *found)
             if not claimed:
                 # On (None, True) the owner failed and this pod took its lock: draw under it.
                 found, claimed = await self.shared.wait_for_annotated(carpark_id)
